@@ -1161,8 +1161,10 @@ export_rewrite_env() {
 # of a target)/ignored, buckets by the commit's local calendar unit (what
 # `git log` shows, as --keep-* uses), and assigns each bucket's runs random
 # timestamps bounded by their nearest anchor, preserving relative order.
-# Prints "<hash> <epoch> +0000" lines, targets only. Top-level, so the test
-# suite can read it by sourcing the script.
+# ANON_GIT_NOW (epoch) caps every bucket: no pick lands in the future, even
+# when that leaves the calendar unit (local date ahead of UTC now). Prints
+# "<hash> <epoch> +0000" lines, targets only. Top-level, so the test suite
+# can read it by sourcing the script.
 python_compute_random_dates="
 import os
 import random
@@ -1181,6 +1183,7 @@ elif os.environ.get('ANON_GIT_RANDOMDAY') == '1':
 
 entirehistory = os.environ.get('ANON_GIT_ENTIREHISTORY') == '1'
 target_hashes = set(os.environ.get('ANON_GIT_TARGET_COMMITS', '').split())
+now = int(os.environ['ANON_GIT_NOW'])
 
 def bucket_bounds(dt):
     # dt: UTC-aware original commit date. Returns (bucket key, start epoch, end epoch).
@@ -1254,6 +1257,7 @@ for index, ((commit_hash, epoch, offset, _parents), role) in enumerate(zip(histo
 
 for key, members in buckets.items():
     bucket_start, bucket_end = bounds[key]
+    bucket_end = min(bucket_end, now)
     members.sort()
 
     i = 0
@@ -1300,7 +1304,7 @@ setup_random_dates() {
     if ! git log --reverse --topo-order --date=format:%z --format='%H %at %ad %P' HEAD |
         ANON_GIT_RANDOMTIME="$ANON_GIT_RANDOMTIME" ANON_GIT_RANDOMDAY="$ANON_GIT_RANDOMDAY" ANON_GIT_RANDOMMONTH="$ANON_GIT_RANDOMMONTH" \
             ANON_GIT_ENTIREHISTORY="$ANON_GIT_ENTIREHISTORY" ANON_GIT_TARGET_COMMITS="$ANON_GIT_COMMIT" \
-            python3 -c "$python_compute_random_dates" >"$random_dates_file"; then
+            ANON_GIT_NOW="$(date +%s)" python3 -c "$python_compute_random_dates" >"$random_dates_file"; then
         printf 'Error: failed to compute randomized commit dates\n' >&2
         exit 1
     fi

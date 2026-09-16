@@ -1,5 +1,7 @@
 """--random-* end to end through git-filter-repo."""
 
+import time
+
 import pytest
 from helpers import (
     EPOCH_2019,
@@ -78,3 +80,15 @@ def test_random_time_rewrites_committer_date_too(repo):
     result = run_cli(*REWRITE, "--random-time", "HEAD")
     assert result.returncode == 0, result.stderr
     assert git("show", "-s", "--format=%ad", "HEAD") == git("show", "-s", "--format=%cd", "HEAD")
+
+
+@pytest.mark.parametrize("flag", ["--random-time", "--random-day", "--random-month"])
+def test_random_flag_never_dates_into_future(tmp_path, monkeypatch, flag):
+    # Commits from the last minute, so most of their bucket (rest of
+    # day/month/year) lies in the future.
+    now = int(time.time())
+    dated_repo(tmp_path / "r", 20, 1, now - 60)
+    monkeypatch.chdir(tmp_path / "r")
+    result = run_cli(*REWRITE, flag, "--entire-history")
+    assert result.returncode == 0, result.stderr
+    assert max(int(e) for e in git("log", "--format=%at %ct").split()) <= int(time.time())

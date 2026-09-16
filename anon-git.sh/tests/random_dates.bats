@@ -19,18 +19,19 @@ EPOCH_2020_01_01=1577836800
 run_random_dates_script() {
     # $1: granularity envvar to set to '1'. $2: ANON_GIT_ENTIREHISTORY value.
     # $3: space-separated ANON_GIT_TARGET_COMMITS (ignored when $2 is '1').
+    # ANON_GIT_NOW: epoch capping picks, defaults to current time.
     # stdin: "<hash> <epoch> <offset> [parents...]" lines, oldest to newest; parents
     # and children are what the script treats as "real neighbors". stdout:
     # "<hash> <epoch> <offset>", targets only.
     env ANON_GIT_RANDOMTIME=0 ANON_GIT_RANDOMDAY=0 ANON_GIT_RANDOMMONTH=0 "${1}=1" \
         ANON_GIT_ENTIREHISTORY="$2" ANON_GIT_TARGET_COMMITS="$3" \
-        python3 -c "$(script_var python_compute_random_dates)"
+        ANON_GIT_NOW="${ANON_GIT_NOW:-$(date +%s)}" python3 -c "$(script_var python_compute_random_dates)"
 }
 
 # Builds $1 linear "<hash> <epoch> +0000 <parent>" lines, $2 seconds apart, from
-# EPOCH_2020_01_01. Hashes named commit_0, commit_1, ...
+# epoch $3 (default EPOCH_2020_01_01). Hashes named commit_0, commit_1, ...
 build_synthetic_history() {
-    local count=$1 spacing=$2 base=$EPOCH_2020_01_01 i
+    local count=$1 spacing=$2 base=${3:-$EPOCH_2020_01_01} i
     printf 'commit_0 %s +0000\n' "$base"
     for ((i = 1; i < count; i++)); do
         printf 'commit_%s %s +0000 commit_%s\n' "$i" "$((base + i * spacing))" "$((i - 1))"
@@ -223,6 +224,94 @@ order_within_bucket() {
     run ./anon-git.sh --no-confirm --no-backup --current-branch --random-month HEAD
     assert_success
     assert_equal "$(git log -1 --date=format:'%Y' --format='%ad')" 2020
+}
+
+# UNIT TEST: 40 commits from $2, all in one bucket starting at
+# EPOCH_2020_01_01, now at $3. Every pick must stay in [bucket start, now].
+never_after_now() {
+    # $1: granularity envvar, $2: first commit epoch, $3: now epoch
+    local _hash picked _offset
+    ANON_GIT_NOW=$3 run run_random_dates_script "$1" 1 '' < <(build_synthetic_history 40 1 "$2")
+    assert_success
+    assert_equal "${#lines[@]}" 40
+    while read -r _hash picked _offset; do
+        assert [ "$picked" -ge "$EPOCH_2020_01_01" ]
+        assert [ "$picked" -le "$3" ]
+    done <<<"$output"
+}
+
+@test "--random-time picks no time after now" {
+    # Commit today 10:00, now 14:00.
+    never_after_now ANON_GIT_RANDOMTIME $((EPOCH_2020_01_01 + 10 * SECONDS_PER_HOUR)) \
+        $((EPOCH_2020_01_01 + 14 * SECONDS_PER_HOUR))
+}
+
+@test "--random-day picks no day after today" {
+    # Commit on day 5, now day 12.
+    never_after_now ANON_GIT_RANDOMDAY $((EPOCH_2020_01_01 + 4 * SECONDS_PER_DAY)) \
+        $((EPOCH_2020_01_01 + 11 * SECONDS_PER_DAY))
+}
+
+@test "--random-month picks no month after current" {
+    # Commit in June, now September (2020 leap year: Jun 1 day 152, Sep 1 day 244).
+    never_after_now ANON_GIT_RANDOMMONTH $((EPOCH_2020_01_01 + 151 * SECONDS_PER_DAY)) \
+        $((EPOCH_2020_01_01 + 243 * SECONDS_PER_DAY))
+}
+
+@test "random dates: local date ahead of UTC now picks now" {
+    # 2020-01-02 01:00 +1400 is 2020-01-01 11:00 UTC: the whole local day
+    # still lies ahead of now, so the pick ties at now.
+    local now=$((EPOCH_2020_01_01 + 11 * SECONDS_PER_HOUR))
+    ANON_GIT_NOW=$now run run_random_dates_script ANON_GIT_RANDOMTIME 1 '' <<<"commit ${now} +1400"
+    assert_success
+    assert_output "commit ${now} +0000"
+}
+
+# UNIT TEST: real neighbors around now: sparse targets stay ordered
+# between them and never pass now (commit_7 lies in the future).
+@test "random dates: sparse targets near now stay ordered and not future" {
+    local now=$((EPOCH_2020_01_01 + 10 * SECONDS_PER_DAY)) history
+    history=$(build_synthetic_history 10 "$SECONDS_PER_HOUR" $((now - 6 * SECONDS_PER_HOUR)))
+    ANON_GIT_NOW=$now run run_random_dates_script ANON_GIT_RANDOMDAY 0 \
+        'commit_2 commit_3 commit_6' <<<"$history"
+    assert_success
+    assert_equal "${#lines[@]}" 3
+    local p2 p3 p6
+    p2=$(random_dates_lookup commit_2 <<<"$output")
+    p3=$(random_dates_lookup commit_3 <<<"$output")
+    p6=$(random_dates_lookup commit_6 <<<"$output")
+    assert [ "$(random_dates_lookup commit_1 <<<"$history")" -lt "$p2" ]
+    assert [ "$p2" -le "$p3" ]
+    assert [ "$p3" -lt "$(random_dates_lookup commit_4 <<<"$history")" ]
+    assert [ "$(random_dates_lookup commit_5 <<<"$history")" -lt "$p6" ]
+    assert [ "$p6" -le "$now" ]
+}
+
+# INTEGRATION TEST: commits from the last minute, so most of their bucket
+# (rest of day/month/year) lies in the future.
+never_dates_into_future() {
+    # $1: --random-time | --random-day | --random-month
+    local repo_dir=${BATS_TEST_TMPDIR}/random_future_repo picked now
+    build_dated_repo "$repo_dir" 20 1 $(($(date +%s) - 60))
+    cd "$repo_dir" || return
+    run ./anon-git.sh --no-confirm --no-backup --current-branch "$1" --entire-history
+    assert_success
+    now=$(date +%s)
+    for picked in $(git log --format='%at %ct'); do
+        assert [ "$picked" -le "$now" ]
+    done
+}
+
+@test "--random-time never dates into future" {
+    never_dates_into_future --random-time
+}
+
+@test "--random-day never dates into future" {
+    never_dates_into_future --random-day
+}
+
+@test "--random-month never dates into future" {
+    never_dates_into_future --random-month
 }
 
 # INTEGRATION TEST: same shape as keep_partial (flags.bats), for the

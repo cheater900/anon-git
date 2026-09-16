@@ -1,6 +1,7 @@
 """--random-time/--random-day/--random-month: randomized, order-keeping dates."""
 
 import random
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -80,12 +81,18 @@ def pick_epochs(lower, upper, bucket, count, rng):
 # One random epoch per target, {hash: epoch}. history: [HistoryCommit],
 # oldest first, parents before children; the history index breaks epoch
 # ties so a parent sorts before its same-second child. Each run of targets
-# between two anchors gets sorted epochs strictly between them.
-def compute_random_dates(history, targets, kept_unit, entire, rng=None):
+# between two anchors gets sorted epochs strictly between them. now (epoch)
+# caps every bucket: no pick lands in the future, even when that leaves the
+# calendar unit (local date ahead of UTC now).
+def compute_random_dates(history, targets, kept_unit, entire, rng=None, now=None):
     rng = rng or random.SystemRandom()
+    now = int(time.time()) if now is None else now
     picked = {}
-    for members, bucket in bucket_members(history, targets, kept_unit, entire):
-        bucket_start, bucket_end = bucket
+    for members, (bucket_start, uncapped_end) in bucket_members(
+        history, targets, kept_unit, entire
+    ):
+        bucket_end = min(uncapped_end, now)
+        bucket = (bucket_start, bucket_end)
         i = 0
         lower = bucket_start
         while i < len(members):

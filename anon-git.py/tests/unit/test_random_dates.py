@@ -119,6 +119,45 @@ def test_seeded_rng_reproducible():
     assert first == second
 
 
+# 2020 is a leap year: Jun 1 is day 152, Sep 1 day 244.
+@pytest.mark.parametrize(
+    "kept_unit, commit_epoch, now",
+    [
+        # Commit today 10:00, now 14:00: no time past 14:00.
+        (KEPT_DAY, EPOCH_2020 + 10 * SECONDS_PER_HOUR, EPOCH_2020 + 14 * SECONDS_PER_HOUR),
+        # Commit on day 5, now day 12: no day past 12.
+        (KEPT_MONTH, EPOCH_2020 + 4 * SECONDS_PER_DAY, EPOCH_2020 + 11 * SECONDS_PER_DAY),
+        # Commit in June, now September: no month past September.
+        (KEPT_YEAR, EPOCH_2020 + 151 * SECONDS_PER_DAY, EPOCH_2020 + 243 * SECONDS_PER_DAY),
+    ],
+)
+def test_pick_never_after_now(kept_unit, commit_epoch, now):
+    history = linear_history(40, 1, base=commit_epoch)
+    picked = compute_random_dates(history, set(), kept_unit, True, now=now)
+    bucket_start = bucket_bounds(local_datetime(commit_epoch, "+0000"), kept_unit)[1]
+    assert all(bucket_start <= epoch <= now for epoch in picked.values())
+
+
+def test_local_date_ahead_of_utc_now_picks_now():
+    # 2020-01-02 01:00 +1400 is 2020-01-01 11:00 UTC: the whole local day
+    # still lies ahead of now, so the pick ties at now.
+    now = EPOCH_2020 + 11 * SECONDS_PER_HOUR
+    history = [Commit("commit", now, "+1400", [])]
+    assert compute_random_dates(history, set(), KEPT_DAY, True, now=now) == {"commit": now}
+
+
+def test_sparse_targets_near_now_stay_ordered_and_not_future():
+    # Real neighbors sit around now: targets between them may not pass now.
+    now = EPOCH_2020 + 10 * SECONDS_PER_DAY
+    history = linear_history(10, SECONDS_PER_HOUR, base=now - 6 * SECONDS_PER_HOUR)
+    targets = {"commit_2", "commit_3", "commit_6"}
+    picked = compute_random_dates(history, targets, KEPT_MONTH, False, now=now)
+    assert set(picked) == targets
+    assert epoch_of(history, "commit_1") < picked["commit_2"] <= picked["commit_3"]
+    assert picked["commit_3"] < epoch_of(history, "commit_4")
+    assert epoch_of(history, "commit_5") < picked["commit_6"] <= now
+
+
 OFFSETS = st.sampled_from(["+0000", "+0200", "-0500", "+0530", "+1400", "-1200"])
 
 
@@ -171,6 +210,17 @@ def test_property_pick_stays_in_local_calendar_unit(case):
         assert local_unit(picked[commit_hash], "+0000", kept_unit) == local_unit(
             epoch, offset, kept_unit
         )
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    histories(utc_only=False),
+    st.integers(min_value=EPOCH_2019, max_value=EPOCH_2020 + 800 * SECONDS_PER_DAY),
+)
+def test_property_pick_never_after_now(case, now):
+    history, targets, entire, kept_unit = case
+    picked = compute_random_dates(history, targets, kept_unit, entire, now=now)
+    assert all(epoch <= now for epoch in picked.values())
 
 
 @settings(max_examples=300, deadline=None)

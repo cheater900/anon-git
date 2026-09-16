@@ -43,6 +43,8 @@ this repository's own commits, so their dates are not real.
 
 ## Fixed
 
+- `--random-*` dates never land in the future: picks capped at current time
+  (a commit from 10:00 no longer gets 17:00 when it is now 14:00).
 - `--random-*` dates stay in commit's local calendar unit; same-second
   commits keep order.
 - zsh completion inserted `--date=`, `--name=`, `--email=`, which both parsers

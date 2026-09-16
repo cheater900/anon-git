@@ -330,6 +330,13 @@ source <(anon-git --print-completion)
 - The year/month/day `--random-*` keeps is the commit's own local calendar
   date (what `git log` shows), not UTC; when an untouched neighbor's timezone
   conflicts with that, the calendar wins and the target ties at the edge
+- `--random-*` never picks a date after the current time: a commit from
+  earlier today gets a time between midnight and now, a commit from this
+  month a day up to today, a commit from this year a month up to the current
+  one. A commit whose local date is still ahead of UTC (e.g. `+1400` just
+  after midnight) gets the current time: staying out of the future wins over
+  keeping the local calendar date. That date is not random and reveals when
+  anon-git ran
 - Timestamps must be in a format `git` understands (ISO 8601 with timezone
   recommended), and not before 1970 (`git fsck` rejects negative timestamps)
 - `--name`/`--email` must not contain `<`, `>` or a newline (git can't store
