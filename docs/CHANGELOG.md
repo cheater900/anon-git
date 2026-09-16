@@ -43,6 +43,10 @@ this repository's own commits, so their dates are not real.
 
 ## Fixed
 
+- `anon-git.sh`: thousands of target commits (`$(git log --format=%H)`) no
+  longer fail with "Argument list too long" after branch creation. Hashes go
+  to embedded Python via scratch file, not one envvar. Commits resolved and
+  reachability checked in one git call each.
 - `--random-*` dates never land in the future: picks capped at current time
   (a commit from 10:00 no longer gets 17:00 when it is now 14:00).
 - `--random-*` dates stay in commit's local calendar unit; same-second

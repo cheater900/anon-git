@@ -38,6 +38,7 @@ BOOLS=("${CONFIG_BOOLS[@]}" ENTIREHISTORY CURRENTBRANCH DRYRUN)
 dryrun_file=''
 filter_repo_log=''
 random_dates_file=''
+commits_file=''
 
 cleanup_on_exit() {
     if [[ -n "$dryrun_file" && -f "$dryrun_file" ]]; then
@@ -48,6 +49,9 @@ cleanup_on_exit() {
     fi
     if [[ -n "$random_dates_file" && -f "$random_dates_file" ]]; then
         rm -f "$random_dates_file"
+    fi
+    if [[ -n "$commits_file" && -f "$commits_file" ]]; then
+        rm -f "$commits_file"
     fi
 }
 trap cleanup_on_exit EXIT
@@ -748,7 +752,7 @@ flag_option() {
 # Internal: parses "$@" into the *_ARG globals, later merged with ANON_GIT_*
 # envvars and DEFAULT_* fallbacks. Empty string means "not provided via flag".
 parse_args() {
-    local opt ref
+    local opt revs=()
 
     for opt in DATE NAME EMAIL "${BOOLS[@]}" NOCONFIRM NOBACKUP VERBOSE COMMIT; do
         printf -v "${opt}_ARG" '%s' ''
@@ -778,18 +782,41 @@ parse_args() {
             exit 1
             ;;
         *)
-            if ! git rev-parse --quiet --verify "${1}^{commit}" >/dev/null 2>&1; then
-                printf 'Error: Commit "%s" does not exist or is not a commit object.\n' "${1}" >&2
-                exit 1
-            fi
-            # ^{commit} peels annotated tags, whose own hash never matches a commit.
-            ref=$(git rev-parse "${1}^{commit}")
-            COMMITS_ARG+=("$ref")
-            COMMIT_ARG="${COMMITS_ARG[*]}"
+            revs+=("$1")
             shift
             ;;
         esac
     done
+    resolve_commits ${revs[@]+"${revs[@]}"}
+}
+
+# Internal: resolves revisions "$@" into COMMITS_ARG in one git process, so
+# passing `$(git log --format=%H)` doesn't spawn one per commit. ^{commit}
+# peels annotated tags, whose own hash never matches a commit.
+resolve_commits() {
+    local revs=("$@") rev output line i=0
+
+    if [[ $# -eq 0 ]]; then
+        return
+    fi
+    for rev in "$@"; do
+        # A newline would split one revision into two batch lines.
+        if [[ "$rev" == *$'\n'* ]]; then
+            printf 'Error: Commit "%s" does not exist or is not a commit object.\n' "$rev" >&2
+            exit 1
+        fi
+    done
+    output=$(printf '%s^{commit}\n' "$@" | git cat-file --batch-check='%(objectname) %(objecttype)')
+    # "<hash> commit", or "<input> missing" (input may hold spaces).
+    while IFS= read -r line; do
+        if [[ "${line##* }" != 'commit' ]]; then
+            printf 'Error: Commit "%s" does not exist or is not a commit object.\n' "${revs[i]}" >&2
+            exit 1
+        fi
+        COMMITS_ARG+=("${line%% *}")
+        i=$((i + 1))
+    done <<<"$output"
+    COMMIT_ARG="${COMMITS_ARG[*]}"
 }
 
 # Internal: prints '1' if bool option $1 is on from any source.
@@ -898,7 +925,6 @@ reject_incompatible_options() {
 merge_args_with_defaults() {
     local opt arg cfg env def
 
-    DEFAULT_COMMIT=$(git rev-parse HEAD)
     ANON_GIT_DATE="${DATE_ARG:-${GITCONFIG_DATE:-${ANON_GIT_DATE:-${DEFAULT_DATE}}}}"
     ANON_GIT_NAME="${NAME_ARG:-${GITCONFIG_NAME:-${ANON_GIT_NAME:-${DEFAULT_NAME}}}}"
     ANON_GIT_EMAIL="${EMAIL_ARG:-${GITCONFIG_EMAIL:-${ANON_GIT_EMAIL:-${DEFAULT_EMAIL}}}}"
@@ -906,7 +932,6 @@ merge_args_with_defaults() {
         arg="${opt}_ARG" cfg="GITCONFIG_${opt}" env="ANON_GIT_${opt}" def="DEFAULT_${opt}"
         printf -v "$env" '%s' "${!arg:-${!cfg:-${!env:-${!def}}}}"
     done
-    ANON_GIT_COMMIT="${COMMIT_ARG:-${DEFAULT_COMMIT}}"
     # --verbose always wins over whatever set ANON_GIT_QUIET above.
     if [[ "$VERBOSE_ARG" == '1' ]]; then
         ANON_GIT_QUIET='0'
@@ -963,15 +988,20 @@ validate_final_options() {
 
 # Only HEAD's history is rewritten (--refs HEAD), so any other target would
 # silently stay untouched.
+# One rev-list for all targets, not one merge-base per commit. grep exit 1
+# means every target is reachable; any other failure aborts.
 require_reachable() {
-    local commit
-    for commit in ${COMMITS_ARG[@]+"${COMMITS_ARG[@]}"}; do
-        if ! git merge-base --is-ancestor "$commit" HEAD; then
-            printf 'Error: commit %s is not reachable from HEAD; check out a branch containing it first.\n' \
-                "$(git rev-parse --short "$commit")" >&2
-            exit 1
-        fi
-    done
+    local unreachable
+
+    if [[ -z "$COMMIT_ARG" ]]; then
+        return
+    fi
+    unreachable=$(printf '%s\n' "${COMMITS_ARG[@]}" | { grep -vxF -f <(git rev-list HEAD) || [[ $? -eq 1 ]]; })
+    if [[ -n "$unreachable" ]]; then
+        printf 'Error: commit %s is not reachable from HEAD; check out a branch containing it first.\n' \
+            "$(git rev-parse --short "${unreachable%%$'\n'*}")" >&2
+        exit 1
+    fi
 }
 
 # --current-branch rewrites the checked-out branch, so there must be one.
@@ -1018,8 +1048,13 @@ verbose_info() {
         return
     fi
     if [[ "$ANON_GIT_ENTIREHISTORY" != '1' ]]; then
-        local short_commit
-        short_commit=$(echo "$ANON_GIT_COMMIT" | xargs -n 1 git rev-parse --short | tr '\n' ' ')
+        local abbrev_length commit short_commit=''
+        # One rev-parse for the repo's abbrev length, not one per commit.
+        abbrev_length=$(git rev-parse --short "${COMMITS_ARG[0]}")
+        abbrev_length=${#abbrev_length}
+        for commit in "${COMMITS_ARG[@]}"; do
+            short_commit+="${commit:0:abbrev_length} "
+        done
         printf 'Anonymizing commit(s): %s\n' "$short_commit"
     fi
     if [[ "$ANON_GIT_ENTIREHISTORY" == '1' ]]; then
@@ -1137,6 +1172,17 @@ setup_dryrun() {
     fi
 }
 
+# Internal: writes the target hashes, one per line, to the scratch file the
+# embedded Python reads (ANON_GIT_COMMITS_FILE). Not an envvar: Linux caps
+# one env string at 128 KiB, about 3200 hashes, and exec fails with
+# "Argument list too long". Removed by the EXIT trap (cleanup_on_exit).
+setup_commits_file() {
+    make_scratch_file commits_file
+    if [[ -n "$COMMIT_ARG" ]]; then
+        printf '%s\n' "${COMMITS_ARG[@]}" >"$commits_file"
+    fi
+}
+
 # ──────────────────────────────────────────────────────────────────────
 # REWRITE LOGIC
 
@@ -1146,11 +1192,12 @@ setup_dryrun() {
 export_rewrite_env() {
     local opt
 
-    export ANON_GIT_NAME ANON_GIT_EMAIL ANON_GIT_DATE ANON_GIT_COMMIT
+    export ANON_GIT_NAME ANON_GIT_EMAIL ANON_GIT_DATE
     for opt in "${BOOLS[@]}"; do
         export "ANON_GIT_${opt}"
     done
     export ANON_GIT_RANDOM_DATES_FILE="${random_dates_file}"
+    export ANON_GIT_COMMITS_FILE="${commits_file}"
     export ANON_GIT_DRYRUN_FILE="${dryrun_file}"
     export TZ=UTC
 }
@@ -1182,7 +1229,8 @@ elif os.environ.get('ANON_GIT_RANDOMDAY') == '1':
     granularity = 'day-of-month'
 
 entirehistory = os.environ.get('ANON_GIT_ENTIREHISTORY') == '1'
-target_hashes = set(os.environ.get('ANON_GIT_TARGET_COMMITS', '').split())
+with open(os.environ['ANON_GIT_COMMITS_FILE']) as commits_fh:
+    target_hashes = set(commits_fh.read().split())
 now = int(os.environ['ANON_GIT_NOW'])
 
 def bucket_bounds(dt):
@@ -1303,7 +1351,7 @@ setup_random_dates() {
 
     if ! git log --reverse --topo-order --date=format:%z --format='%H %at %ad %P' HEAD |
         ANON_GIT_RANDOMTIME="$ANON_GIT_RANDOMTIME" ANON_GIT_RANDOMDAY="$ANON_GIT_RANDOMDAY" ANON_GIT_RANDOMMONTH="$ANON_GIT_RANDOMMONTH" \
-            ANON_GIT_ENTIREHISTORY="$ANON_GIT_ENTIREHISTORY" ANON_GIT_TARGET_COMMITS="$ANON_GIT_COMMIT" \
+            ANON_GIT_ENTIREHISTORY="$ANON_GIT_ENTIREHISTORY" ANON_GIT_COMMITS_FILE="$commits_file" \
             ANON_GIT_NOW="$(date +%s)" python3 -c "$python_compute_random_dates" >"$random_dates_file"; then
         printf 'Error: failed to compute randomized commit dates\n' >&2
         exit 1
@@ -1339,7 +1387,6 @@ from datetime import datetime, timedelta, timezone
 name  = os.environ['ANON_GIT_NAME']
 email = os.environ['ANON_GIT_EMAIL']
 date  = os.environ['ANON_GIT_DATE']
-target_commits = [c.encode() for c in os.environ.get('ANON_GIT_COMMIT', '').split()]
 
 keepuser = os.environ['ANON_GIT_KEEPUSER'] == '1'
 keepdate = os.environ['ANON_GIT_KEEPDATE'] == '1'
@@ -1367,6 +1414,13 @@ if 'RANDOM_DATES' not in globals():
                 if len(random_dates_parts) == 3:
                     RANDOM_DATES[random_dates_parts[0]] = b'%s %s' % (random_dates_parts[1], random_dates_parts[2])
 
+# Loaded once into a set, like RANDOM_DATES: thousands of targets would
+# make a per-commit list rebuild and scan quadratic.
+global TARGET_COMMITS
+if 'TARGET_COMMITS' not in globals():
+    with open(os.environ['ANON_GIT_COMMITS_FILE'], 'rb') as commits_fh:
+        TARGET_COMMITS = set(commits_fh.read().split())
+
 author_name = commit.author_name
 author_email = commit.author_email
 author_date = commit.author_date
@@ -1374,7 +1428,7 @@ committer_name = commit.committer_name
 committer_email = commit.committer_email
 committer_date = commit.committer_date
 
-if not entirehistory and commit.original_id not in target_commits:
+if not entirehistory and commit.original_id not in TARGET_COMMITS:
     return
 
 def parse_git_date(date_bytes):
@@ -1559,6 +1613,7 @@ main() {
     backup_branch
     clean_cache
     setup_dryrun
+    setup_commits_file
     setup_random_dates
     export_rewrite_env
     run_filter_repo

@@ -18,13 +18,14 @@ EPOCH_2020_01_01=1577836800
 # can't easily produce.
 run_random_dates_script() {
     # $1: granularity envvar to set to '1'. $2: ANON_GIT_ENTIREHISTORY value.
-    # $3: space-separated ANON_GIT_TARGET_COMMITS (ignored when $2 is '1').
+    # $3: space-separated target hashes, passed as ANON_GIT_COMMITS_FILE
+    # (ignored when $2 is '1').
     # ANON_GIT_NOW: epoch capping picks, defaults to current time.
     # stdin: "<hash> <epoch> <offset> [parents...]" lines, oldest to newest; parents
     # and children are what the script treats as "real neighbors". stdout:
     # "<hash> <epoch> <offset>", targets only.
     env ANON_GIT_RANDOMTIME=0 ANON_GIT_RANDOMDAY=0 ANON_GIT_RANDOMMONTH=0 "${1}=1" \
-        ANON_GIT_ENTIREHISTORY="$2" ANON_GIT_TARGET_COMMITS="$3" \
+        ANON_GIT_ENTIREHISTORY="$2" ANON_GIT_COMMITS_FILE=<(tr " " "\n" <<<"$3") \
         ANON_GIT_NOW="${ANON_GIT_NOW:-$(date +%s)}" python3 -c "$(script_var python_compute_random_dates)"
 }
 

@@ -177,7 +177,7 @@ add_main_ancestor() {
         sleep 0.1
     done
     assert_file_exists "$ready_file"
-    assert_equal "$(file_count "$scratch_tmpdir")" 3
+    assert_equal "$(file_count "$scratch_tmpdir")" 4
     kill -TERM "$pid" || true
     wait "$pid" || true
     assert_equal "$(file_count "$scratch_tmpdir")" 0
@@ -276,4 +276,22 @@ shell_injection() {
     path=$(bash -c 'source "$1" && make_scratch_file f && printf "%s" "$f"' _ "$SCRIPT")
     assert_equal "$(find "$path" -perm 600)" "$path"
     rm -f "$path"
+}
+
+@test "3300 commits named by hash rewrite" {
+    # One envvar holding every hash would pass Linux's 128 KiB cap on a
+    # single env string, and exec would fail mid-run.
+    local branch i
+    branch=$(git branch --show-current)
+    {
+        printf 'reset refs/heads/%s\nfrom %s\n\n' "$branch" "$HEAD_BEFORE"
+        for ((i = 1; i <= 3300; i++)); do
+            printf 'commit refs/heads/%s\ncommitter A <a@b> %d +0000\ndata 0\n\n' "$branch" "$((1700000000 + i))"
+        done
+    } | git fast-import --quiet --force
+    git reset -q --hard "$branch"
+    # shellcheck disable=SC2046 # one argument per hash
+    run ./anon-git.sh --no-confirm --no-backup --current-branch --name 'Many Run' $(git log --format=%H)
+    assert_success
+    assert_equal "$(git log --format=%an | sort -u)" 'Many Run'
 }
