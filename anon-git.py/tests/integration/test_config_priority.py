@@ -72,6 +72,15 @@ def test_git_config_sets_repo_defaults(repo):
     assert git("show", "-s", "--format=%ai", "HEAD") == "2018-08-08 00:00:00 +0000"
 
 
+def test_global_config_ignored(repo):
+    git("config", "--global", "anon-git.name", "Global Name")
+    git("config", "--global", "anon-git.keepuser", "true")
+    git("config", "--global", "anon-git.quiet", "bogus")
+    result = run_cli(*REWRITE, "HEAD")
+    assert result.returncode == 0, result.stderr
+    assert commit_author("HEAD") == DEFAULT_AUTHOR
+
+
 def test_config_name_overrides_envvar(repo):
     git("config", "--local", "anon-git.name", "Config Wins")
     result = run_cli(*REWRITE, "HEAD", env={"ANON_GIT_NAME": "Envvar Loses"})

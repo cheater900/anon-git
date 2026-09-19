@@ -697,14 +697,14 @@ safety_checks() {
     fi
 }
 
-# Internal: reads git config anon-git.<key>, normalized to '1'/'0', or
-# prints nothing if unset. Parsed by git itself (--type=bool), so "True",
+# Internal: reads repo-local git config anon-git.<key>, normalized to
+# '1'/'0', or prints nothing if unset. Parsed by git itself (--type=bool), so "True",
 # "YES" or a valueless key mean what git says. An unparseable value is a
 # hard error rather than silently ignored, since a typo'd config shouldn't
 # fail open.
 read_git_config_bool() {
     local key="$1" value status=0
-    value=$(git config --type=bool --get "$key" 2>/dev/null) || status=$?
+    value=$(git config --local --type=bool --get "$key" 2>/dev/null) || status=$?
 
     # Exit 1: key unset.
     if [[ "$status" -eq 1 ]]; then
@@ -712,7 +712,7 @@ read_git_config_bool() {
     fi
     if [[ "$status" -ne 0 ]]; then
         printf 'Error: git config %s has an invalid boolean value "%s" (expected true/false)\n' \
-            "$key" "$(git config --get "$key")" >&2
+            "$key" "$(git config --local --get "$key")" >&2
         exit 1
     fi
     if [[ "$value" == 'true' ]]; then
@@ -724,13 +724,14 @@ read_git_config_bool() {
 
 # Reads `git config anon-git.*` into the GITCONFIG_* globals, ranked above
 # envvars and below flags. Excludes --entire-history/--current-branch/
-# --dry-run: a silent default for those would be too destructive.
+# --dry-run: a silent default for those would be too destructive. --local
+# only: a global anon-git.keepuser would silently apply to every repo.
 read_git_config() {
     local opt key value
 
-    GITCONFIG_NAME=$(git config --get anon-git.name 2>/dev/null || true)
-    GITCONFIG_EMAIL=$(git config --get anon-git.email 2>/dev/null || true)
-    GITCONFIG_DATE=$(git config --get anon-git.date 2>/dev/null || true)
+    GITCONFIG_NAME=$(git config --local --get anon-git.name 2>/dev/null || true)
+    GITCONFIG_EMAIL=$(git config --local --get anon-git.email 2>/dev/null || true)
+    GITCONFIG_DATE=$(git config --local --get anon-git.date 2>/dev/null || true)
     for opt in "${CONFIG_BOOLS[@]}"; do
         key="anon-git.$(to_lower "$opt")"
         # Plain assignment, so an invalid value's exit 1 aborts the script.

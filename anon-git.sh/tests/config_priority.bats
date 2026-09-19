@@ -68,6 +68,17 @@ load test_helper
     assert_equal "$(git show -s --format='%ai' HEAD)" '2018-08-08 00:00:00 +0000'
 }
 
+@test "global anon-git.* config ignored" {
+    # Help promises repo-local config; a global one must not apply to every repo.
+    export GIT_CONFIG_GLOBAL=${BATS_TEST_TMPDIR}/gitconfig
+    git config --global anon-git.name 'Global Name'
+    git config --global anon-git.keepuser true
+    git config --global anon-git.quiet bogus
+    run ./anon-git.sh --no-confirm --no-backup --current-branch HEAD
+    assert_success
+    assert_equal "$(commit_author HEAD)" "$DEFAULT_AUTHOR"
+}
+
 @test "anon-git.name config overrides ANON_GIT_NAME" {
     # anon-git.name (priority 2) must win over ANON_GIT_NAME (priority 3).
     git config --local anon-git.name 'Config Wins'

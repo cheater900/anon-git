@@ -25,25 +25,27 @@ def config_key(opt):
     return f"anon-git.{opt.lower()}"
 
 
-# Reads git config anon-git.<key> as "1"/"0", or "" if unset. Parsed by git
-# itself (--type=bool), so "True", "YES" or a valueless key mean what git
-# says. An unparseable value is a hard error: a typo must not fail open.
+# Reads repo-local git config anon-git.<key> as "1"/"0", or "" if unset.
+# Parsed by git itself (--type=bool), so "True", "YES" or a valueless key
+# mean what git says. An unparseable value is a hard error: a typo must not
+# fail open.
 def read_git_config_bool(key):
-    status, value = git_config_get(key, "--type=bool")
+    status, value = git_config_get(key, "--local", "--type=bool")
     if status == 1:
         return ""
     if status != 0:
         fail(
-            f'Error: git config {key} has an invalid boolean value "{git_config_get(key)[1]}" '
-            "(expected true/false)"
+            f"Error: git config {key} has an invalid boolean value "
+            f'"{git_config_get(key, "--local")[1]}" (expected true/false)'
         )
     return "1" if value == "true" else "0"
 
 
+# --local only: a global anon-git.keepuser would silently apply to every repo.
 def read_git_config():
     config = {}
     for opt in VALUE_OPTIONS:
-        status, value = git_config_get(config_key(opt))
+        status, value = git_config_get(config_key(opt), "--local")
         config[opt] = value if status == 0 else ""
     for opt in CONFIG_BOOLS:
         config[opt] = read_git_config_bool(config_key(opt))

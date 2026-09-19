@@ -43,6 +43,8 @@ this repository's own commits, so their dates are not real.
 
 ## Fixed
 
+- `anon-git.*` git config read from repo-local scope only, as help says. A
+  global `anon-git.keepuser` no longer applies to every repo.
 - `anon-git.sh`: thousands of target commits (`$(git log --format=%H)`) no
   longer fail with "Argument list too long" after branch creation. Hashes go
   to embedded Python via scratch file, not one envvar. Commits resolved and
@@ -59,8 +61,7 @@ this repository's own commits, so their dates are not real.
 - `--dry-run` preview escapes terminal control chars in commit metadata.
 - Detached HEAD with `--current-branch` reported before confirmation prompt.
 - Out-of-range timezone offsets (`+9999`) no longer crash. Python only: Ctrl-C
-  and filter-repo failures reported without traceback. Many target commits
-  resolved in one git call.
+  and filter-repo failures reported without traceback.
 - Input validated before confirmation and branch creation: date, identity
   chars, commits not reachable from HEAD, `ANON_GIT_ENTIREHISTORY=1` with a
   commit argument, repo without commits.

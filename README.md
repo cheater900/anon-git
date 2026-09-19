@@ -248,7 +248,7 @@ git config anon-git.striptimezone true
 git config anon-git.quiet true
 ```
 
-Booleans accept anything `git config --bool` does (`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`); anything else is a hard error rather than silently ignored, since a typo'd repo config shouldn't fail open. `git config` writes to `.git/config` (local to your clone) by default; use `git config --global` instead if you want the same defaults across every repo.
+Booleans accept anything `git config --bool` does (`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`); anything else is a hard error rather than silently ignored, since a typo'd repo config shouldn't fail open. Only repo-local config counts: `.git/config`, where `git config` writes by default. Global and system `anon-git.*` values are ignored, so one repo's defaults never apply to another. For the same defaults in every repo, set `ANON_GIT_*` envvars in your shell profile.
 
 This is deliberately scoped to `name`/`email`/`date`/`keep-*`/`random-*`/`striptimezone`/`quiet`,
 the settings that make sense to pin per-repo. `--entire-history`, `--current-branch` and
