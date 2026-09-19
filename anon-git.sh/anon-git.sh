@@ -1382,7 +1382,7 @@ def parse_target_date(date_str):
 # it's valid Python.
 python_commit_callback="
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 name  = os.environ['ANON_GIT_NAME']
 email = os.environ['ANON_GIT_EMAIL']
@@ -1431,25 +1431,31 @@ committer_date = commit.committer_date
 if not entirehistory and commit.original_id not in TARGET_COMMITS:
     return
 
-def parse_git_date(date_bytes):
+# Returns (epoch, offset sign, hours, minutes, seconds). The offset is not
+# range-checked: old repos carry bogus ones like +9999 that datetime's
+# timezone rejects.
+def split_git_date(date_bytes):
     unix_ts, offset = date_bytes.decode().split()
     sign = 1 if offset.startswith('+') else -1
-    offset = offset.replace('+', '').replace('-', '')
-    if len(offset) == 4:
-        hours   = int(offset[:2])
-        minutes = int(offset[2:])
-        seconds = 0
-    elif len(offset) == 6:
-        hours   = int(offset[:2])
-        minutes = int(offset[2:4])
-        seconds = int(offset[4:])
-    else:
+    offset = offset.lstrip('+-')
+    if len(offset) not in (4, 6):
         raise ValueError('unsupported timezone format')
-    tz_offset = timedelta(hours=hours, minutes=minutes, seconds=seconds)
-    tz = timezone(sign * tz_offset)
-    ts = float(unix_ts)
-    dt = datetime.fromtimestamp(ts, tz=tz)
-    return dt
+    return int(unix_ts), sign, int(offset[:2]), int(offset[2:4]), int(offset[4:] or 0)
+
+# Wall-clock date/time in the date's own offset, labeled UTC.
+def parse_git_date(date_bytes):
+    epoch, sign, hours, minutes, seconds = split_git_date(date_bytes)
+    return datetime.fromtimestamp(epoch + sign * (hours * 3600 + minutes * 60 + seconds), tz=timezone.utc)
+
+# ISO 8601 with the original offset, built by hand so a bogus offset shows
+# as-is instead of raising.
+def git_date_iso(date_bytes):
+    _, sign, hours, minutes, seconds = split_git_date(date_bytes)
+    negative = sign < 0 and (hours or minutes or seconds)
+    offset = '%s%02d:%02d' % ('-' if negative else '+', hours, minutes)
+    if seconds:
+        offset += ':%02d' % seconds
+    return parse_git_date(date_bytes).replace(tzinfo=None).isoformat() + offset
 
 if not keepuser:
     author_name = name.encode()
@@ -1528,17 +1534,17 @@ if dryrun:
 
     an = decode_metadata(commit.author_name)
     ae = decode_metadata(commit.author_email)
-    ad = parse_git_date(commit.author_date).isoformat()
+    ad = git_date_iso(commit.author_date)
     new_an = decode_metadata(author_name)
     new_ae = decode_metadata(author_email)
-    new_ad = parse_git_date(author_date).isoformat()
+    new_ad = git_date_iso(author_date)
 
     cn = decode_metadata(commit.committer_name)
     ce = decode_metadata(commit.committer_email)
-    cd = parse_git_date(commit.committer_date).isoformat()
+    cd = git_date_iso(commit.committer_date)
     new_cn = decode_metadata(committer_name)
     new_ce = decode_metadata(committer_email)
-    new_cd = parse_git_date(committer_date).isoformat()
+    new_cd = git_date_iso(committer_date)
 
     commit_id = commit.original_id.decode()
     msg = decode_metadata(commit.message)

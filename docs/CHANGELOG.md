@@ -58,7 +58,7 @@ this repository's own commits, so their dates are not real.
   install instead of failing every commit.
 - `--dry-run` preview escapes terminal control chars in commit metadata.
 - Detached HEAD with `--current-branch` reported before confirmation prompt.
-- Python only: out-of-range timezone offsets (`+9999`) no longer crash. Ctrl-C
+- Out-of-range timezone offsets (`+9999`) no longer crash. Python only: Ctrl-C
   and filter-repo failures reported without traceback. Many target commits
   resolved in one git call.
 - Input validated before confirmation and branch creation: date, identity

@@ -233,6 +233,32 @@ add_main_ancestor() {
     assert_output --partial 'AuthorDate:'
 }
 
+bogus_timezone_offset() {
+    # "$@": flags. Old repos carry offsets like +9999 that datetime's
+    # timezone rejects; the callback must not crash on them.
+    local commit
+    commit=$(printf 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nparent %s\nauthor A <a@b> 1700000000 +9999\ncommitter A <a@b> 1700000000 +9999\n\nbad tz\n' "$HEAD_BEFORE" |
+        git hash-object -t commit -w --stdin)
+    git reset -q --hard "$commit"
+    PAGER='cat' run ./anon-git.sh "$@" HEAD
+    assert_success
+}
+
+@test "bogus timezone offset previews in --dry-run" {
+    bogus_timezone_offset --dry-run
+    assert_output --partial $'AuthorDate:\t2023-11-19T02:52:20+99:99 ->'
+}
+
+@test "bogus timezone offset rewrites with --keep-year" {
+    bogus_timezone_offset --no-confirm --no-backup --current-branch --keep-year
+    assert_equal "$(git show -s --format=%ai HEAD)" '2023-01-01 00:00:00 +0000'
+}
+
+@test "bogus timezone offset rewrites with --keep-date --strip-timezone" {
+    bogus_timezone_offset --no-confirm --no-backup --current-branch --keep-date --strip-timezone
+    assert_equal "$(git show -s --format=%ai HEAD)" '2023-11-19 02:52:20 +0000'
+}
+
 @test "dry run escapes terminal control chars" {
     git commit -q --allow-empty -m $'evil \e]0;pwned\a title\n\n\tbody'
     PAGER='cat' run ./anon-git.sh --dry-run HEAD
