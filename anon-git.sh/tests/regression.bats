@@ -321,3 +321,10 @@ shell_injection() {
     assert_success
     assert_equal "$(git log --format=%an | sort -u)" 'Many Run'
 }
+
+@test "non-UTF-8 --name written as given bytes" {
+    # A Latin-1 terminal passes bytes that aren't UTF-8.
+    run ./anon-git.sh --no-confirm --no-backup --current-branch --name $'Jos\xe9' HEAD
+    assert_success
+    assert_equal "$(git show -s --format=%an HEAD | od -An -tx1 | tr -d ' ')" '4a6f73e90a'
+}

@@ -290,3 +290,12 @@ def test_git_failure_reports_command_not_traceback(repo, monkeypatch, capsys):
         main(["HEAD"])
     assert exc.value.code == 1
     assert capsys.readouterr().err == "Error: git rev-parse failed: fatal: boom\n"
+
+
+def test_non_utf8_name_written_as_given_bytes(repo):
+    result = subprocess.run([*CLI, *REWRITE, "--name", b"Jos\xe9", "HEAD"], capture_output=True)
+    assert result.returncode == 0, result.stderr
+    author = subprocess.run(
+        ["git", "show", "-s", "--format=%an", "HEAD"], capture_output=True, check=True
+    ).stdout
+    assert author == b"Jos\xe9\n"

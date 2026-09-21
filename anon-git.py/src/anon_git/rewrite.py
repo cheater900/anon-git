@@ -66,10 +66,12 @@ def make_commit_callback(opts, random_dates, preview):
             "committer_date": commit.committer_date,
         }
         if not opts.keepuser:
+            # fsencode: argv bytes that aren't UTF-8 (e.g. a Latin-1 terminal)
+            # arrive as surrogates, which .encode() rejects mid-rewrite.
             for field in ("author_name", "committer_name"):
-                new[field] = opts.name.encode()
+                new[field] = os.fsencode(opts.name)
             for field in ("author_email", "committer_email"):
-                new[field] = opts.email.encode()
+                new[field] = os.fsencode(opts.email)
         if not opts.keepdate:
             new["author_date"] = new["committer_date"] = target_date_bytes(
                 opts, commit, random_dates

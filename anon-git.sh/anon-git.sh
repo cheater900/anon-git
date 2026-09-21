@@ -1459,10 +1459,12 @@ def git_date_iso(date_bytes):
     return parse_git_date(date_bytes).replace(tzinfo=None).isoformat() + offset
 
 if not keepuser:
-    author_name = name.encode()
-    author_email = email.encode()
-    committer_name = name.encode()
-    committer_email = email.encode()
+    # fsencode: envvar bytes that aren't UTF-8 (e.g. a Latin-1 terminal)
+    # arrive as surrogates, which .encode() rejects mid-rewrite.
+    author_name = os.fsencode(name)
+    author_email = os.fsencode(email)
+    committer_name = os.fsencode(name)
+    committer_email = os.fsencode(email)
 
 if not keepdate:
     if randomtime or randomday or randommonth:
