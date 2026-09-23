@@ -1573,7 +1573,8 @@ commit.committer_email = committer_email
 commit.committer_date = committer_date
 "
 
-# filter_repo_log is a global the EXIT trap (cleanup_on_exit) removes.
+# filter_repo_log is a global main creates and the EXIT trap
+# (cleanup_on_exit) removes.
 # --dry-run is forwarded: without it filter-repo still rewrites history even
 # when the callback changes nothing (e.g. signed commits lose their signature).
 run_filter_repo() {
@@ -1581,7 +1582,6 @@ run_filter_repo() {
     if [[ "$ANON_GIT_DRYRUN" == '1' ]]; then
         dryrun_args=(--dry-run)
     fi
-    make_scratch_file filter_repo_log
     if ! git filter-repo --force ${dryrun_args[@]+"${dryrun_args[@]}"} --commit-callback "${python_parse_target_date}${python_commit_callback}" --refs HEAD >"$filter_repo_log" 2>&1; then
         printf 'Error: git filter-repo failed:\n' >&2
         cat "$filter_repo_log" >&2
@@ -1619,11 +1619,14 @@ main() {
     require_branch_to_overwrite
     verbose_info
     confirm
-    backup_branch
+    # Everything that can fail runs before backup_branch, so a failure
+    # leaves no new/backup branch behind.
     clean_cache
     setup_dryrun
     setup_commits_file
     setup_random_dates
+    make_scratch_file filter_repo_log
+    backup_branch
     export_rewrite_env
     run_filter_repo
     print_result

@@ -46,6 +46,9 @@ this repository's own commits, so their dates are not real.
 - Non-UTF-8 `--name`/`--email` bytes (e.g. from Latin-1 terminal) written
   as given. Rewrite no longer crashes with `UnicodeEncodeError` after branch
   creation.
+- Random-date pass, scratch files and filter-repo cache cleanup run before
+  new/backup branch creation. Their failure (e.g. missing `$TMPDIR`) no
+  longer leaves stray branch with user switched onto it.
 - `anon-git.*` git config read from repo-local scope only, as help says. A
   global `anon-git.keepuser` no longer applies to every repo.
 - `anon-git.sh`: thousands of target commits (`$(git log --format=%H)`) no

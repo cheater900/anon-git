@@ -12,6 +12,7 @@ from helpers import (
     EMPTY_TREE,
     PAGER_CAT,
     REWRITE,
+    branch_count,
     checkout_raw_commit,
     commit_author,
     git,
@@ -299,3 +300,15 @@ def test_non_utf8_name_written_as_given_bytes(repo):
         ["git", "show", "-s", "--format=%an", "HEAD"], capture_output=True, check=True
     ).stdout
     assert author == b"Jos\xe9\n"
+
+
+def test_failed_random_dates_leave_no_branch(repo):
+    # A timestamp past year 9999 makes the random-date pass raise.
+    checkout_raw_commit(
+        f"tree {EMPTY_TREE}\nparent {head()}\n"
+        "author A <a@b> 300000000000 +0000\ncommitter A <a@b> 300000000000 +0000\n\nfar\n".encode()
+    )
+    branches_before = branch_count()
+    result = run_cli("--no-confirm", "--random-time", "HEAD")
+    assert result.returncode != 0
+    assert branch_count() == branches_before

@@ -34,10 +34,13 @@ def run(argv):
     require_branch_to_overwrite(opts)
     verbose_info(opts)
     confirm(opts)
-    backup_branch(opts)
+    # Everything that can fail runs before backup_branch, so a failure
+    # leaves no new/backup branch behind.
     clean_cache()
+    random_dates = random_dates_for(opts)
+    backup_branch(opts)
     preview = []
-    run_filter_repo(opts, make_commit_callback(opts, random_dates_for(opts), preview))
+    run_filter_repo(opts, make_commit_callback(opts, random_dates, preview))
     print_result(opts, preview)
 
 

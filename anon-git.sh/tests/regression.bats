@@ -328,3 +328,24 @@ shell_injection() {
     assert_success
     assert_equal "$(git show -s --format=%an HEAD | od -An -tx1 | tr -d ' ')" '4a6f73e90a'
 }
+
+@test "failed random dates leave no branch" {
+    # A timestamp past year 9999 makes the random-date pass raise.
+    local commit branches_before
+    commit=$(printf 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nparent %s\nauthor A <a@b> 300000000000 +0000\ncommitter A <a@b> 300000000000 +0000\n\nfar\n' "$HEAD_BEFORE" |
+        git hash-object -t commit -w --stdin)
+    git reset -q --hard "$commit"
+    branches_before=$(branch_count)
+    run ./anon-git.sh --no-confirm --random-time HEAD
+    assert_failure
+    assert_output --partial 'failed to compute randomized commit dates'
+    assert_equal "$(branch_count)" "$branches_before"
+}
+
+@test "missing scratch dir leaves no branch" {
+    local branches_before
+    branches_before=$(branch_count)
+    TMPDIR=${BATS_TEST_TMPDIR}/missing run ./anon-git.sh --no-confirm HEAD
+    assert_failure
+    assert_equal "$(branch_count)" "$branches_before"
+}
