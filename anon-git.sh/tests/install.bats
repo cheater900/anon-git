@@ -40,6 +40,19 @@ run_installer() {
     assert_output --partial "is not in your \$PATH"
 }
 
+@test "--install replaces symlinked copy, keeps its target" {
+    # cp onto a symlink writes through it, into e.g. another checkout.
+    make_fake_home .local/bin
+    write_foreign_script "${BATS_TEST_TMPDIR}/other"
+    ln -s "${BATS_TEST_TMPDIR}/other" "${FAKE_HOME}/.local/bin/anon-git"
+    run_installer ./anon-git.sh --install
+    assert_success
+    assert_equal "$(cat "${BATS_TEST_TMPDIR}/other")" "$FOREIGN_SCRIPT"
+    assert_not_symlink_to "${BATS_TEST_TMPDIR}/other" "${FAKE_HOME}/.local/bin/anon-git"
+    assert_files_equal "${FAKE_HOME}/.local/bin/anon-git" ./anon-git.sh
+    assert_file_executable "${FAKE_HOME}/.local/bin/anon-git"
+}
+
 @test "--install ships completions for installed copy" {
     # The installed copy has no completions/ next to it; --install must ship
     # them so --print-completion still works, and --uninstall drop them.

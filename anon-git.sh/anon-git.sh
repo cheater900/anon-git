@@ -321,18 +321,21 @@ script_path() {
 # Internal: copies $1 to $2/anon-git, warns if $2 isn't on $PATH. Returns
 # non-zero instead of exiting, so install_user can try every candidate dir.
 install_copy() {
-    local src="$1" dir="$2" target="${2}/anon-git"
+    local src="$1" dir="$2" target="${2}/anon-git" staged="${2}/.anon-git.$$"
 
     if [[ "$target" -ef "$src" ]]; then
         printf 'Already installed: %s\n' "$target"
         return 0
     fi
 
-    if ! cp -- "$src" "$target"; then
+    # Staged, then renamed over: cp onto the old copy rewrites it in place,
+    # under a running instance (bash reads a script as it runs) or through a
+    # symlink into another checkout, and a failed copy leaves it truncated.
+    if ! cp -- "$src" "$staged" || ! chmod +x "$staged" || ! mv -f -- "$staged" "$target"; then
+        rm -f -- "$staged"
         printf 'Error: failed to copy to %s\n' "$target" >&2
         return 1
     fi
-    chmod +x "$target"
     printf 'Installed: %s\n' "$target"
 
     case ":${PATH}:" in
@@ -381,7 +384,7 @@ install_user() {
 }
 
 install_system() {
-    local src target='/usr/bin/anon-git'
+    local src target='/usr/bin/anon-git' staged="/usr/bin/.anon-git.$$"
 
     src=$(script_path)
 
@@ -396,11 +399,12 @@ install_system() {
     fi
 
     printf 'Installing to %s (requires sudo)...\n' "$target"
-    if ! sudo cp -- "$src" "$target"; then
+    # Staged, then renamed over, like install_copy.
+    if ! sudo cp -- "$src" "$staged" || ! sudo chmod 755 "$staged" || ! sudo mv -f -- "$staged" "$target"; then
+        sudo rm -f -- "$staged"
         printf 'Error: failed to copy to %s\n' "$target" >&2
         exit 1
     fi
-    sudo chmod 755 "$target"
     printf 'Installed: %s\n' "$target"
 
     if [[ -d "$(dirname -- "$src")/completions" ]]; then
