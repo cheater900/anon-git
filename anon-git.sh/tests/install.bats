@@ -233,6 +233,17 @@ hook_flag_refuses_symlink() {
     assert_equal "$(git diff --cached --name-only)" 'staged.txt'
 }
 
+@test "--install-hook restores stashed changes when killed" {
+    ./anon-git.sh --install-hook
+    # Stands in for anon-git: kills the hook mid-run.
+    # shellcheck disable=SC2016 # $PPID expands in the stub, not here
+    printf '#!/bin/sh\nkill -TERM "$PPID"\nsleep 1\n' >anon-git.sh
+    echo 'unstaged' >>file_1.txt
+    git commit -q --allow-empty -m 'Killed hook commit'
+    assert_equal "$(git stash list)" ''
+    assert_equal "$(git diff --name-only)" 'file_1.txt'
+}
+
 @test "--install-hook keeps unrelated stash when push saves nothing" {
     # Dirty submodule content: diff-files reports it, stash push saves
     # nothing, so the hook must not pop the older stash.

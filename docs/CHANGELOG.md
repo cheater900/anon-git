@@ -49,6 +49,9 @@ this repository's own commits, so their dates are not real.
 - Random-date pass, scratch files and filter-repo cache cleanup run before
   new/backup branch creation. Their failure (e.g. missing `$TMPDIR`) no
   longer leaves stray branch with user switched onto it.
+- Post-commit hook pops its stash on any exit. Ctrl-C or kill mid-run no
+  longer hides partial-commit changes in `git stash`. Existing hooks need
+  `--install-hook` re-run.
 - `anon-git.*` git config read from repo-local scope only, as help says. A
   global `anon-git.keepuser` no longer applies to every repo.
 - `anon-git.sh`: thousands of target commits (`$(git log --format=%H)`) no

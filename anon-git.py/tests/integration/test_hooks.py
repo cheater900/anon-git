@@ -93,6 +93,20 @@ def test_hook_anonymizes_partial_commit_keeps_changes(repo):
     assert git("diff", "--cached", "--name-only") == "staged.txt"
 
 
+def test_hook_restores_stashed_changes_when_killed(repo, tmp_path, monkeypatch):
+    # Stands in for the interpreter: kills the hook mid-run.
+    killer = tmp_path / "python"
+    killer.write_text('#!/bin/sh\nkill -TERM "$PPID"\nsleep 1\n')
+    killer.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(killer))
+    with pytest.raises(SystemExit):
+        install_hook()
+    append_line("file_1.txt", "unstaged")
+    git("commit", "-q", "--allow-empty", "-m", "Killed hook commit")
+    assert git("stash", "list") == ""
+    assert git("diff", "--name-only") == "file_1.txt"
+
+
 def test_hook_keeps_unrelated_stash_when_push_saves_nothing(repo, tmp_path):
     sub = new_repo(tmp_path / "sub")
     git("-C", str(sub), "commit", "-q", "--allow-empty", "-m", "sub")

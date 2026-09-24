@@ -35,19 +35,17 @@ done
 # which anon-git refuses; stash it around the run. Only pop what this push
 # saved: it saves nothing for e.g. a dirty submodule, and popping would then
 # apply an older, unrelated stash.
-stashed=0
 if ! git diff-index --quiet HEAD -- || ! git diff-files --quiet; then
     stash_before=$(git rev-parse --quiet --verify refs/stash || true)
     git stash push --quiet
     if [[ "$(git rev-parse --quiet --verify refs/stash || true)" != "$stash_before" ]]; then
-        stashed=1
+        # Popped on any exit, so Ctrl-C or a kill mid-run doesn't leave the
+        # changes stashed.
+        trap 'git stash pop --quiet --index' EXIT
     fi
 fi
 status=0
 "${anon_git[@]}" --no-confirm --no-backup --quiet --current-branch HEAD || status=$?
-if [[ "$stashed" -eq 1 ]]; then
-    git stash pop --quiet --index
-fi
 exit "$status"
 """
 
