@@ -6,7 +6,9 @@ import sys
 
 import pexpect
 import pytest
-from helpers import completion_file, git
+from helpers import git
+
+from anon_git.early_options import completion_path
 
 PROMPT = "COMPLETION_TEST_PROMPT> "
 
@@ -58,4 +60,4 @@ def test_tab_completes_flag_and_ref(shell, repo, anon_git_on_path):
         pytest.skip(f"{shell} not installed")
     git("tag", REF_MARKER)
     spawn, prompt_cmd, setup = SHELLS[shell]
-    expect_completion(spawn, prompt_cmd, [*setup, f"source {completion_file(shell)}"])
+    expect_completion(spawn, prompt_cmd, [*setup, f"source {completion_path(shell)}"])

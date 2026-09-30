@@ -1,5 +1,7 @@
 """Checks that run before anything is touched."""
 
+import sys
+
 from anon_git.constants import IDENT_FORBIDDEN_CHARS
 from anon_git.early_options import show_help
 from anon_git.utils.dates import parse_target_date
@@ -32,6 +34,7 @@ def safety_checks():
 def require_target(opts):
     if not opts.commits and not opts.entirehistory:
         show_help()
+        sys.exit(0)
 
 
 # Pre-1970 is rejected: git writes the negative timestamp, but fsck (and so

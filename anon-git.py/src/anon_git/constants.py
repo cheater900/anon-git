@@ -82,19 +82,34 @@ FLAGS_BOOL = [
 ]
 
 
-FLAGS_HOOK = ["--install-hook", "--uninstall-hook"]
+FLAG_INSTALL_HOOK = "--install-hook"
+
+
+FLAG_UNINSTALL_HOOK = "--uninstall-hook"
+
+
+FLAGS_HELP = ["-h", "--help"]
+
+
+FLAGS_VERSION = ["-v", "--version"]
+
+
+FLAG_PRINT_COMPLETION = "--print-completion"
+
+
+# Hidden: read by the completion scripts, not listed in --help.
+FLAG_LIST_FLAGS = "--_list-flags"
 
 
 # Value-taking flags end in "=". Single source of truth for --_list-flags.
 FLAGS = [
-    "-h",
-    "--help",
-    "-v",
-    "--version",
+    *FLAGS_HELP,
+    *FLAGS_VERSION,
     *(f"{flag}=" for flag in FLAGS_VALUE),
     *FLAGS_BOOL,
-    "--print-completion=",
-    *FLAGS_HOOK,
+    f"{FLAG_PRINT_COMPLETION}=",
+    FLAG_INSTALL_HOOK,
+    FLAG_UNINSTALL_HOOK,
 ]
 
 

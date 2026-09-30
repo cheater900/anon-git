@@ -4,7 +4,12 @@ import os
 import shlex
 import sys
 
-from anon_git.constants import HOOK_FILE_MODE, HOOK_MARKER
+from anon_git.constants import (
+    FLAG_INSTALL_HOOK,
+    FLAG_UNINSTALL_HOOK,
+    HOOK_FILE_MODE,
+    HOOK_MARKER,
+)
 from anon_git.templates import HOOK_BODY, HOOK_HEADER
 from anon_git.utils.errors import fail
 from anon_git.utils.git import git, git_config_get, git_ok
@@ -53,7 +58,7 @@ def require_repo_local_hooks_path():
 # --no-backup (would accumulate one branch per commit) and --quiet. Calls
 # this exact interpreter, never whatever `anon-git` is first on $PATH.
 def install_hook():
-    require_work_tree_for("--install-hook")
+    require_work_tree_for(FLAG_INSTALL_HOOK)
     require_repo_local_hooks_path()
     hook_file = hook_file_path()
     if os.path.lexists(hook_file) and not hook_is_ours(hook_file):
@@ -67,17 +72,16 @@ def install_hook():
         fh.write(HOOK_BODY)
     os.chmod(hook_file, HOOK_FILE_MODE)
     print(f"Installed post-commit hook: {hook_file}")
-    sys.exit(0)
 
 
 # --uninstall-hook: guarded by the same HOOK_MARKER check install_hook uses,
 # so a hook this tool didn't create is never touched.
 def uninstall_hook():
-    require_work_tree_for("--uninstall-hook")
+    require_work_tree_for(FLAG_UNINSTALL_HOOK)
     hook_file = hook_file_path()
     if not os.path.lexists(hook_file):
         print(f"No post-commit hook installed at {hook_file}")
-        sys.exit(0)
+        return
     if not hook_is_ours(hook_file):
         fail(
             f"Error: {hook_file} was not installed by anon-git; refusing to remove it.\n"
@@ -85,4 +89,3 @@ def uninstall_hook():
         )
     os.remove(hook_file)
     print(f"Removed post-commit hook: {hook_file}")
-    sys.exit(0)

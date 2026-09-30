@@ -99,8 +99,7 @@ def test_hook_restores_stashed_changes_when_killed(repo, tmp_path, monkeypatch):
     killer.write_text('#!/bin/sh\nkill -TERM "$PPID"\nsleep 1\n')
     killer.chmod(0o755)
     monkeypatch.setattr(sys, "executable", str(killer))
-    with pytest.raises(SystemExit):
-        install_hook()
+    install_hook()
     append_line("file_1.txt", "unstaged")
     git("commit", "-q", "--allow-empty", "-m", "Killed hook commit")
     assert git("stash", "list") == ""
@@ -131,9 +130,7 @@ def test_hook_survives_interpreter_path_with_metacharacters(repo, tmp_path, monk
     wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
     wrapper.chmod(0o755)
     monkeypatch.setattr(sys, "executable", str(wrapper))
-    with pytest.raises(SystemExit) as exc:
-        install_hook()
-    assert exc.value.code == 0
+    install_hook()
     git("commit", "-q", "--allow-empty", "-m", "Hooked commit")
     assert git("show", "-s", "--format=%an", "HEAD") == DEFAULT_NAME
 
@@ -218,8 +215,7 @@ def test_install_hook_refuses_dangling_symlink(repo, tmp_path):
 
 def test_hook_with_missing_install_explains_and_lets_commit_through(repo, monkeypatch):
     monkeypatch.setattr(sys, "executable", "/nonexistent/python")
-    with pytest.raises(SystemExit):
-        install_hook()
+    install_hook()
     result = subprocess.run(
         ["git", "commit", "-q", "--allow-empty", "-m", "after uninstall"],
         capture_output=True,

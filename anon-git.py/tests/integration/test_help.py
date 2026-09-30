@@ -3,9 +3,10 @@
 import re
 
 import pytest
-from helpers import PAGER_CAT, append_line, completion_file, head, run_cli
+from helpers import PAGER_CAT, append_line, head, run_cli
 
 from anon_git.constants import DEFAULT_EMAIL, FLAGS_DROPPED
+from anon_git.early_options import completion_path
 
 VERSION_RE = r"^anon-git [0-9]+\.[0-9]+\.[0-9]+\n$"
 
@@ -81,4 +82,4 @@ def test_print_completion_rejects_unknown_shell(outside_repo):
 def test_print_completion_prints_shell_script(outside_repo, args, env, shell):
     result = run_cli("--print-completion", *args, env=env)
     assert result.returncode == 0, result.stderr
-    assert result.stdout == completion_file(shell).read_text()
+    assert result.stdout == completion_path(shell).read_text()

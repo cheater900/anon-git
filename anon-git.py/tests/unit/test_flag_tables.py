@@ -2,9 +2,8 @@
 
 import re
 
-from helpers import completion_file
-
 from anon_git.constants import COMPLETION_FILES, FLAGS, FLAGS_DROPPED
+from anon_git.early_options import completion_path
 from anon_git.templates import HELP
 
 
@@ -23,9 +22,9 @@ def test_help_omits_dropped_install_flags():
 def test_zsh_fish_completions_list_all_flags():
     # Matched whole, so "date" can't hit "keep-date". Never '--flag=[: zsh
     # would insert "--flag=", which parse_args rejects as an unknown option.
-    zsh = completion_file("zsh").read_text()
-    fish = completion_file("fish").read_text()
-    assert "_list-flags" in completion_file("bash").read_text()
+    zsh = completion_path("zsh").read_text()
+    fish = completion_path("fish").read_text()
+    assert "_list-flags" in completion_path("bash").read_text()
     for flag in FLAGS:
         name = flag.rstrip("=").lstrip("-")
         if len(name) <= 1:
@@ -36,7 +35,7 @@ def test_zsh_fish_completions_list_all_flags():
 
 def test_completions_omit_dropped_flags():
     for shell in COMPLETION_FILES:
-        text = completion_file(shell).read_text()
+        text = completion_path(shell).read_text()
         for flag in FLAGS_DROPPED:
             name = flag.lstrip("-")
             assert not re.search(rf"'--{name}\[|-l {name} ", text), (shell, flag)

@@ -4,10 +4,9 @@ import os
 import random
 import subprocess
 import sys
-from importlib import resources
 from pathlib import Path
 
-from anon_git.constants import COMPLETION_FILES, DEFAULT_EMAIL, DEFAULT_NAME
+from anon_git.constants import DEFAULT_EMAIL, DEFAULT_NAME
 
 COMMIT_COUNT = 20
 TEST_USER_NAME = "Jordan Blake"
@@ -121,7 +120,3 @@ def pick_random_index():
     index = int(os.environ.get("TEST_RANDOM_INDEX", random.randrange(COMMIT_COUNT - 1)))
     print(f"target HEAD~{index}, replay with TEST_RANDOM_INDEX={index}")
     return index
-
-
-def completion_file(shell):
-    return resources.files("anon_git") / "completions" / COMPLETION_FILES[shell]
