@@ -15,6 +15,7 @@ from anon_git.utils.dates import (
     parse_target_date,
     utc_git_date,
 )
+from anon_git.utils.fds import standard_output_redirected_to
 from anon_git.utils.git import git
 
 
@@ -100,23 +101,12 @@ def run_filter_repo(opts, callback):
         ["--force", "--refs", "HEAD", *(["--dry-run"] if opts.dryrun else [])]
     )
     with tempfile.TemporaryFile() as log:
-        sys.stdout.flush()
-        sys.stderr.flush()
-        saved = os.dup(1), os.dup(2)
-        os.dup2(log.fileno(), 1)
-        os.dup2(log.fileno(), 2)
         error = None
-        try:
-            fr.RepoFilter(filter_args, commit_callback=callback).run()
-        except SystemExit as exc:
-            error = exc
-        finally:
-            sys.stdout.flush()
-            sys.stderr.flush()
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            os.close(saved[0])
-            os.close(saved[1])
+        with standard_output_redirected_to(log):
+            try:
+                fr.RepoFilter(filter_args, commit_callback=callback).run()
+            except SystemExit as exc:
+                error = exc
         if error is None or error.code in (None, 0):
             return
         log.seek(0)

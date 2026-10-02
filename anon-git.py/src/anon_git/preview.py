@@ -1,11 +1,8 @@
 """--dry-run preview: one entry per commit, shown through $PAGER."""
 
-import os
-import subprocess
-import sys
-
 from anon_git.constants import CONTROL_ESCAPES, PREVIEW_SEPARATOR
 from anon_git.utils.dates import git_date_iso
+from anon_git.utils.terminal import show_in_pager
 
 
 # Commit metadata is raw bytes with no guaranteed encoding.
@@ -40,8 +37,4 @@ def print_result(opts, preview):
         if not opts.quiet:
             print("Done. History has been rewritten.")
         return
-    # Through sh, like git, so PAGER may carry arguments ("less -R").
-    sys.stdout.flush()
-    subprocess.run(
-        ["sh", "-c", os.environ.get("PAGER") or "cat"], input="".join(preview), text=True
-    )
+    show_in_pager("".join(preview))

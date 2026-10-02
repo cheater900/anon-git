@@ -154,6 +154,23 @@ BRANCH_RANDOM_RANGE = 32768
 PREVIEW_SEPARATOR = "-" * 80
 
 
+# Shows the --dry-run preview when $PAGER is unset or empty.
+DEFAULT_PAGER = "cat"
+
+
+TERMINAL_DEVICE = "/dev/tty"
+
+
+# stdout and stderr, redirected around the in-process filter-repo run.
+FDS_STANDARD_OUTPUT = (1, 2)
+
+
+CONFIRM_PROMPT = "Continue? (y/N) "
+
+
+CONFIRM_YES_KEYS = (b"y", b"Y")
+
+
 # C0/C1 control characters except tab and newline, shown as \xNN: a cloned
 # repo's commit metadata must not drive the terminal (escape sequences).
 CONTROL_ESCAPES = {

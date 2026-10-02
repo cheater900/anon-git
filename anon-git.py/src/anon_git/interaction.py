@@ -1,11 +1,9 @@
 """Informational output and the confirmation prompt."""
 
-import termios
-import tty
-
-from anon_git.constants import VERBOSE_FLAG_MESSAGES
+from anon_git.constants import CONFIRM_PROMPT, CONFIRM_YES_KEYS, VERBOSE_FLAG_MESSAGES
 from anon_git.utils.errors import fail
 from anon_git.utils.git import git
+from anon_git.utils.terminal import read_terminal_key
 
 
 # One rev-parse for the repo's abbrev length, not one per commit.
@@ -29,25 +27,14 @@ def verbose_info(opts):
     print()
 
 
-# Reads one key from the terminal, not stdin: under xargs stdin is /dev/null.
 # Skipped for --no-confirm or --dry-run (nothing is touched either way).
 def confirm(opts):
     if opts.noconfirm or opts.dryrun:
         return
     try:
-        terminal = open("/dev/tty", "r+b", buffering=0)  # noqa: SIM115 -- closed by `with` below
+        reply = read_terminal_key(CONFIRM_PROMPT)
     except OSError:
         fail("Error: no terminal to ask for confirmation; pass --no-confirm.")
-    with terminal:
-        terminal.write(b"Continue? (y/N) ")
-        saved = termios.tcgetattr(terminal)
-        single_key = list(saved)
-        single_key[tty.LFLAG] &= ~termios.ICANON
-        termios.tcsetattr(terminal, termios.TCSANOW, single_key)
-        try:
-            reply = terminal.read(1)
-        finally:
-            termios.tcsetattr(terminal, termios.TCSANOW, saved)
     print()
-    if reply not in (b"y", b"Y"):
+    if reply not in CONFIRM_YES_KEYS:
         fail("Aborted.")
