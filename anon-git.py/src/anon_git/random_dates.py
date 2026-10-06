@@ -3,32 +3,20 @@
 import random
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from anon_git.constants import KEPT_DAY, KEPT_MONTH, KEPT_YEAR
 from anon_git.models import BucketMember, HistoryCommit
-from anon_git.utils.dates import local_datetime
+from anon_git.utils.dates import calendar_unit_end, calendar_unit_start, local_datetime
 from anon_git.utils.git import git
 
 
 # dt: UTC-labeled date. Returns (bucket key, start epoch, end epoch) of the
 # calendar unit kept.
 def bucket_bounds(dt, kept_unit):
-    if kept_unit == KEPT_YEAR:
-        start = datetime(dt.year, 1, 1, tzinfo=timezone.utc)
-        end = datetime(dt.year, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
-        return (dt.year,), int(start.timestamp()), int(end.timestamp())
-    if kept_unit == KEPT_MONTH:
-        start = datetime(dt.year, dt.month, 1, tzinfo=timezone.utc)
-        if dt.month == 12:
-            next_month_start = datetime(dt.year + 1, 1, 1, tzinfo=timezone.utc)
-        else:
-            next_month_start = datetime(dt.year, dt.month + 1, 1, tzinfo=timezone.utc)
-        end = next_month_start - timedelta(seconds=1)
-        return (dt.year, dt.month), int(start.timestamp()), int(end.timestamp())
-    start = datetime(dt.year, dt.month, dt.day, tzinfo=timezone.utc)
-    end = start + timedelta(days=1, seconds=-1)
-    return (dt.year, dt.month, dt.day), int(start.timestamp()), int(end.timestamp())
+    start = calendar_unit_start(dt, kept_unit)
+    end = calendar_unit_end(start, kept_unit)
+    return start, int(start.timestamp()), int(end.timestamp())
 
 
 # Real neighbors are parents and children: across a merge, the commit next

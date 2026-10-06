@@ -1,9 +1,17 @@
 """Date parsing and git date-string conversion."""
 
+import calendar
 import re
 from datetime import datetime, timezone
 
-from anon_git.constants import MINUTES_PER_HOUR, SECONDS_PER_HOUR, SECONDS_PER_MINUTE
+from anon_git.constants import (
+    KEPT_MONTH,
+    KEPT_YEAR,
+    LAST_SECOND_OF_DAY,
+    MINUTES_PER_HOUR,
+    SECONDS_PER_HOUR,
+    SECONDS_PER_MINUTE,
+)
 
 
 def parse_target_date(date_str):
@@ -72,3 +80,24 @@ def git_date_iso(git_date):
     if seconds:
         offset += f":{seconds:02d}"
     return f"{parse_git_date(git_date).replace(tzinfo=None).isoformat()}{offset}"
+
+
+# Midnight on the first day of dt's year, month or day (unit), same tzinfo.
+def calendar_unit_start(dt, unit):
+    start = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    if unit in (KEPT_YEAR, KEPT_MONTH):
+        start = start.replace(day=1)
+    if unit == KEPT_YEAR:
+        start = start.replace(month=1)
+    return start
+
+
+# Last second of the unit beginning at start. Never builds the next unit's
+# start, which overflows in year 9999.
+def calendar_unit_end(start, unit):
+    if unit == KEPT_YEAR:
+        return start.replace(month=12, day=31) + LAST_SECOND_OF_DAY
+    if unit == KEPT_MONTH:
+        _, days_in_month = calendar.monthrange(start.year, start.month)
+        return start.replace(day=days_in_month) + LAST_SECOND_OF_DAY
+    return start + LAST_SECOND_OF_DAY

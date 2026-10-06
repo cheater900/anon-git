@@ -2,11 +2,20 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from helpers import EPOCH_2020
 from hypothesis import given
 from hypothesis import strategies as st
 
-from anon_git.utils.dates import git_date_iso, local_datetime, parse_git_date, parse_target_date
+from anon_git.constants import KEPT_DAY, KEPT_MONTH, KEPT_YEAR
+from anon_git.utils.dates import (
+    calendar_unit_end,
+    calendar_unit_start,
+    git_date_iso,
+    local_datetime,
+    parse_git_date,
+    parse_target_date,
+)
 
 
 @given(
@@ -48,3 +57,45 @@ def test_bogus_offset_parses_like_git():
     date = b"1700000000 +9999"
     assert parse_git_date(date) == datetime(2023, 11, 19, 2, 52, 20, tzinfo=timezone.utc)
     assert git_date_iso(date) == "2023-11-19T02:52:20+99:99"
+
+
+@pytest.mark.parametrize(
+    "unit, dt, start, end",
+    [
+        (
+            KEPT_DAY,
+            datetime(2020, 2, 29, 13, 37),
+            datetime(2020, 2, 29),
+            datetime(2020, 2, 29, 23, 59, 59),
+        ),
+        (
+            KEPT_MONTH,
+            datetime(2020, 2, 10, 8),
+            datetime(2020, 2, 1),
+            datetime(2020, 2, 29, 23, 59, 59),
+        ),
+        (
+            KEPT_MONTH,
+            datetime(2021, 12, 5),
+            datetime(2021, 12, 1),
+            datetime(2021, 12, 31, 23, 59, 59),
+        ),
+        (
+            KEPT_YEAR,
+            datetime(2021, 7, 4, 1),
+            datetime(2021, 1, 1),
+            datetime(2021, 12, 31, 23, 59, 59),
+        ),
+        (
+            KEPT_YEAR,
+            datetime(9999, 12, 31, 9),
+            datetime(9999, 1, 1),
+            datetime(9999, 12, 31, 23, 59, 59),
+        ),
+    ],
+)
+def test_calendar_unit_bounds(unit, dt, start, end):
+    utc = {"tzinfo": timezone.utc}
+    unit_start = calendar_unit_start(dt.replace(**utc), unit)
+    assert unit_start == start.replace(**utc)
+    assert calendar_unit_end(unit_start, unit) == end.replace(**utc)

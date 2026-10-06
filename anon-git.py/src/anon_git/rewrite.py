@@ -7,9 +7,19 @@ import tempfile
 
 import git_filter_repo as fr
 
+from anon_git.constants import (
+    COMMIT_FIELDS,
+    COMMIT_FIELDS_DATE,
+    COMMIT_FIELDS_EMAIL,
+    COMMIT_FIELDS_NAME,
+    KEPT_DAY,
+    KEPT_MONTH,
+    KEPT_YEAR,
+)
 from anon_git.preview import preview_entry
 from anon_git.utils.dates import (
     as_utc_epoch,
+    calendar_unit_start,
     git_date,
     parse_git_date,
     parse_target_date,
@@ -27,6 +37,16 @@ def clean_cache():
         shutil.rmtree(cache)
 
 
+def kept_date_unit(opts):
+    if opts.keepyear:
+        return KEPT_YEAR
+    if opts.keepmonth:
+        return KEPT_MONTH
+    if opts.keepday:
+        return KEPT_DAY
+    return None
+
+
 def target_date_bytes(opts, commit, random_dates):
     if random_dates is not None:
         epoch = random_dates.get(commit.original_id.decode())
@@ -35,14 +55,10 @@ def target_date_bytes(opts, commit, random_dates):
                 f"anon-git: no precomputed random date for commit {commit.original_id.decode()}"
             )
         return utc_git_date(epoch)
-    if opts.keepyear or opts.keepmonth or opts.keepday:
-        # Keep the calendar date as seen, re-anchored to midnight UTC, so
-        # only time/tz leak.
-        dt = parse_git_date(commit.author_date).replace(hour=0, minute=0, second=0, microsecond=0)
-        if opts.keepyear or opts.keepmonth:
-            dt = dt.replace(day=1)
-        if opts.keepyear:
-            dt = dt.replace(month=1)
+    kept_unit = kept_date_unit(opts)
+    if kept_unit is not None:
+        # Calendar date as seen, re-anchored to midnight UTC, so no time/tz leaks.
+        dt = calendar_unit_start(parse_git_date(commit.author_date), kept_unit)
         return utc_git_date(as_utc_epoch(dt))
     dt = parse_target_date(opts.date)
     if opts.striptimezone:
@@ -58,29 +74,20 @@ def make_commit_callback(opts, random_dates, preview):
     def callback(commit, _metadata):
         if not opts.entirehistory and commit.original_id not in targets:
             return
-        new = {
-            "author_name": commit.author_name,
-            "author_email": commit.author_email,
-            "author_date": commit.author_date,
-            "committer_name": commit.committer_name,
-            "committer_email": commit.committer_email,
-            "committer_date": commit.committer_date,
-        }
+        new = {field: getattr(commit, field) for field in COMMIT_FIELDS}
         if not opts.keepuser:
             # fsencode: argv bytes that aren't UTF-8 (e.g. a Latin-1 terminal)
             # arrive as surrogates, which .encode() rejects mid-rewrite.
-            for field in ("author_name", "committer_name"):
-                new[field] = os.fsencode(opts.name)
-            for field in ("author_email", "committer_email"):
-                new[field] = os.fsencode(opts.email)
+            new.update(dict.fromkeys(COMMIT_FIELDS_NAME, os.fsencode(opts.name)))
+            new.update(dict.fromkeys(COMMIT_FIELDS_EMAIL, os.fsencode(opts.email)))
         if not opts.keepdate:
-            new["author_date"] = new["committer_date"] = target_date_bytes(
-                opts, commit, random_dates
+            new.update(
+                dict.fromkeys(COMMIT_FIELDS_DATE, target_date_bytes(opts, commit, random_dates))
             )
         elif opts.striptimezone:
             # Digits untouched, each offset relabeled to +0000 independently
             # (author and committer can differ, e.g. after a rebase).
-            for field in ("author_date", "committer_date"):
+            for field in COMMIT_FIELDS_DATE:
                 new[field] = utc_git_date(as_utc_epoch(parse_git_date(getattr(commit, field))))
         if opts.dryrun:
             preview.append(preview_entry(commit, new))

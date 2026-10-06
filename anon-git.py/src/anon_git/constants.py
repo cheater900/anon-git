@@ -1,5 +1,7 @@
 """Fixed values: defaults, option and flag tables, names."""
 
+from datetime import timedelta
+
 VERSION = "0.1.0"
 
 
@@ -121,7 +123,8 @@ FLAGS_DROPPED = ["--install", "--install-system", "--uninstall"]
 IDENT_FORBIDDEN_CHARS = "<>\n"
 
 
-# Calendar unit each --random-* flag keeps; the rest is randomized.
+# Calendar unit a --keep-* or --random-* flag keeps; the finer fields are
+# zeroed or randomized.
 KEPT_YEAR = "year"
 
 
@@ -131,6 +134,19 @@ KEPT_MONTH = "month"
 KEPT_DAY = "day"
 
 
+# git_filter_repo Commit attributes the rewrite may replace.
+COMMIT_FIELDS_NAME = ("author_name", "committer_name")
+
+
+COMMIT_FIELDS_EMAIL = ("author_email", "committer_email")
+
+
+COMMIT_FIELDS_DATE = ("author_date", "committer_date")
+
+
+COMMIT_FIELDS = (*COMMIT_FIELDS_NAME, *COMMIT_FIELDS_EMAIL, *COMMIT_FIELDS_DATE)
+
+
 SECONDS_PER_MINUTE = 60
 
 
@@ -138,6 +154,10 @@ MINUTES_PER_HOUR = 60
 
 
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
+
+
+# Added to a day's midnight: that day's 23:59:59.
+LAST_SECOND_OF_DAY = timedelta(days=1, seconds=-1)
 
 
 # New/backup branch names: "<branch><suffix><timestamp>".
