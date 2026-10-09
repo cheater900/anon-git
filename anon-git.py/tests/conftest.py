@@ -7,12 +7,14 @@ import shutil
 import pytest
 from helpers import COMMIT_COUNT, git, head, new_repo
 
+from anon_git.constants import ENV_PREFIX
+
 
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path_factory):
     # The user's own ANON_GIT_*, pager or global git config must not leak in.
     for key in list(os.environ):
-        if key.startswith("ANON_GIT_"):
+        if key.startswith(ENV_PREFIX):
             monkeypatch.delenv(key)
     monkeypatch.delenv("PAGER", raising=False)
     gitconfig = tmp_path_factory.mktemp("home") / ".gitconfig"

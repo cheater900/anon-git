@@ -17,6 +17,7 @@ SECONDS_PER_HOUR = 3600
 SECONDS_PER_DAY = 86400
 EPOCH_2019 = 1546300800
 EPOCH_2020 = 1577836800
+TEST_DATE = "2020-01-01 00:00:00 +0000"
 SHELL_SCRIPT = Path(__file__).resolve().parents[2] / "anon-git.sh" / "anon-git.sh"
 # Dry-run preview straight to stdout.
 PAGER_CAT = {"PAGER": "cat"}

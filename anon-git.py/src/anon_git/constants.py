@@ -56,8 +56,26 @@ GROUP_DATE = [
 ]
 
 
+# Option sources, named like anon-git.sh's arrays.
+SOURCE_ARG = "ARG"
+
+
+SOURCE_GITCONFIG = "GITCONFIG"
+
+
+SOURCE_ENV = "ANON_GIT"
+
+
 # Highest priority first: CLI flag, repo git config, ANON_GIT_* envvar.
-SOURCES = ["ARG", "GITCONFIG", "ANON_GIT"]
+SOURCES = [SOURCE_ARG, SOURCE_GITCONFIG, SOURCE_ENV]
+
+
+# Envvar for option OPT: ANON_GIT_OPT.
+ENV_PREFIX = "ANON_GIT_"
+
+
+# Git config key for option OPT: anon-git.opt.
+CONFIG_SECTION = "anon-git"
 
 
 FLAGS_VALUE = ["--date", "--name", "--email"]

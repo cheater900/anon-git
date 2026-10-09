@@ -3,8 +3,17 @@
 import itertools
 
 import pytest
+from helpers import TEST_DATE
 
-from anon_git.constants import DEFAULT_DATE, GROUP_DATE, GROUP_IDENTITY, SOURCES
+from anon_git.constants import (
+    DEFAULT_DATE,
+    GROUP_DATE,
+    GROUP_IDENTITY,
+    SOURCE_ARG,
+    SOURCE_ENV,
+    SOURCE_GITCONFIG,
+    SOURCES,
+)
 from anon_git.options import (
     apply_strip_timezone_alone,
     drop_overridden_sources,
@@ -12,19 +21,20 @@ from anon_git.options import (
     reject_incompatible_options,
 )
 
-# Every option that decides the date; any two together conflict.
-DATE_OPTIONS = GROUP_DATE
-
 
 def sources(arg=None, config=None, env=None):
-    return {"ARG": dict(arg or {}), "GITCONFIG": dict(config or {}), "ANON_GIT": dict(env or {})}
+    return {
+        SOURCE_ARG: dict(arg or {}),
+        SOURCE_GITCONFIG: dict(config or {}),
+        SOURCE_ENV: dict(env or {}),
+    }
 
 
 def value_for(opt):
-    return "2020-01-01 00:00:00 +0000" if opt == "DATE" else "1"
+    return TEST_DATE if opt == "DATE" else "1"
 
 
-@pytest.mark.parametrize("first, second", list(itertools.combinations(DATE_OPTIONS, 2)))
+@pytest.mark.parametrize("first, second", list(itertools.combinations(GROUP_DATE, 2)))
 @pytest.mark.parametrize("source", SOURCES)
 def test_two_date_options_same_source_conflict(first, second, source):
     src = sources()
@@ -47,7 +57,7 @@ def test_keepuser_with_identity_same_source_conflicts(identity, source):
 def test_higher_source_owns_date_group(high, low):
     src = sources()
     src[high] = {"KEEPDATE": "1"}
-    src[low] = {"DATE": "2020-01-01 00:00:00 +0000"}
+    src[low] = {"DATE": TEST_DATE}
     src = drop_overridden_sources(src)
     assert reject_incompatible_options(src, []) == []
     assert merge_args_with_defaults(src)["DATE"] == DEFAULT_DATE

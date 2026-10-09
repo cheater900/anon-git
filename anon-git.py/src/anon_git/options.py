@@ -5,14 +5,19 @@ import subprocess
 from anon_git.constants import (
     BOOLS,
     CONFIG_BOOLS,
+    CONFIG_SECTION,
     DEFAULT_DATE,
     DEFAULT_EMAIL,
     DEFAULT_NAME,
+    ENV_PREFIX,
     ERROR_NOT_A_COMMIT,
     FLAGS_BOOL,
     FLAGS_VALUE,
     GROUP_DATE,
     GROUP_IDENTITY,
+    SOURCE_ARG,
+    SOURCE_ENV,
+    SOURCE_GITCONFIG,
     SOURCES,
     VALUE_OPTIONS,
 )
@@ -22,7 +27,11 @@ from anon_git.utils.git import git_config_get
 
 
 def config_key(opt):
-    return f"anon-git.{opt.lower()}"
+    return f"{CONFIG_SECTION}.{opt.lower()}"
+
+
+def env_var(opt):
+    return f"{ENV_PREFIX}{opt}"
 
 
 # Reads repo-local git config anon-git.<key> as "1"/"0", or "" if unset.
@@ -53,7 +62,7 @@ def read_git_config():
 
 
 def read_env(environ):
-    return {opt: environ.get(f"ANON_GIT_{opt}", "") for opt in (*VALUE_OPTIONS, *BOOLS)}
+    return {opt: environ.get(env_var(opt), "") for opt in (*VALUE_OPTIONS, *BOOLS)}
 
 
 # --keep-user -> KEEPUSER.
@@ -137,9 +146,9 @@ def first_set(sources, opt):
 
 def bool_set(sources, opt):
     return (
-        bool(sources["ARG"].get(opt))
-        or sources["GITCONFIG"].get(opt) == "1"
-        or sources["ANON_GIT"].get(opt) == "1"
+        bool(sources[SOURCE_ARG].get(opt))
+        or sources[SOURCE_GITCONFIG].get(opt) == "1"
+        or sources[SOURCE_ENV].get(opt) == "1"
     )
 
 
@@ -147,7 +156,7 @@ def bool_set(sources, opt):
 # messages instead of exiting, so every conflict is reported at once.
 def reject_incompatible_options(sources, commits):
     errors = []
-    args = sources["ARG"]
+    args = sources[SOURCE_ARG]
     keepuser = bool_set(sources, "KEEPUSER")
     for flag in ("--name", "--email"):
         if keepuser and first_set(sources, flag_option(flag)):
@@ -176,7 +185,7 @@ def merge_args_with_defaults(sources):
     defaults.update(dict.fromkeys(BOOLS, "0"))
     resolved = {opt: first_set(sources, opt) or default for opt, default in defaults.items()}
     # --verbose always wins over whatever set QUIET above.
-    if sources["ARG"].get("VERBOSE") == "1":
+    if sources[SOURCE_ARG].get("VERBOSE") == "1":
         resolved["QUIET"] = "0"
     return resolved
 
@@ -196,13 +205,17 @@ def apply_strip_timezone_alone(args, resolved):
 def validate_final_options(resolved):
     for opt in BOOLS:
         if resolved[opt] not in ("0", "1"):
-            fail(f'Error: ANON_GIT_{opt} must resolve to "0" or "1" (got "{resolved[opt]}")')
+            fail(f'Error: {env_var(opt)} must resolve to "0" or "1" (got "{resolved[opt]}")')
 
 
 def build_options(argv, environ):
     args, commits = parse_args(argv)
     sources = drop_overridden_sources(
-        {"ARG": dict(args), "GITCONFIG": read_git_config(), "ANON_GIT": read_env(environ)}
+        {
+            SOURCE_ARG: dict(args),
+            SOURCE_GITCONFIG: read_git_config(),
+            SOURCE_ENV: read_env(environ),
+        }
     )
     errors = reject_incompatible_options(sources, commits)
     if errors:

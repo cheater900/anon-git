@@ -3,20 +3,17 @@
 import subprocess
 
 import pytest
-from helpers import append_line, branch_count, git, head, run_cli
+from helpers import TEST_DATE, append_line, branch_count, git, head, run_cli
 
 from anon_git.options import parse_args
 
-DATE = "2020-01-01 00:00:00 +0000"
-
-
 # One case per option group and source: every pair is in unit/test_options.py.
 INCOMPATIBLE = [
-    (["--date", DATE, "--keep-date"], {}),
+    (["--date", TEST_DATE, "--keep-date"], {}),
     (["--keep-user", "--name", "Nobody"], {}),
     (["--random-day", "--keep-day"], {}),
     (["--entire-history", "HEAD"], {}),
-    ([], {"ANON_GIT_DATE": DATE, "ANON_GIT_KEEPYEAR": "1"}),
+    ([], {"ANON_GIT_DATE": TEST_DATE, "ANON_GIT_KEEPYEAR": "1"}),
     ([], {"ANON_GIT_KEEPUSER": "1", "ANON_GIT_EMAIL": "nobody@example.com"}),
     ([], {"ANON_GIT_RANDOMTIME": "1", "ANON_GIT_RANDOMMONTH": "1"}),
 ]
