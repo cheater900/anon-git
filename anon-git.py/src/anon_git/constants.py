@@ -185,6 +185,10 @@ BRANCH_SUFFIX_ANONYMIZED = "_anonymized_"
 BRANCH_SUFFIX_BACKUP = "_backup_"
 
 
+# Stands in for "<branch>" on a detached HEAD: "detached-<short hash>".
+BRANCH_PREFIX_DETACHED = "detached-"
+
+
 # Same range as bash's $RANDOM, which anon-git.sh uses for the same suffix.
 BRANCH_RANDOM_RANGE = 32768
 

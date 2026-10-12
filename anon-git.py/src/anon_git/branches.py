@@ -6,9 +6,20 @@ import subprocess
 import sys
 import time
 
-from anon_git.constants import BRANCH_RANDOM_RANGE, BRANCH_SUFFIX_ANONYMIZED, BRANCH_SUFFIX_BACKUP
+from anon_git.constants import (
+    BRANCH_PREFIX_DETACHED,
+    BRANCH_RANDOM_RANGE,
+    BRANCH_SUFFIX_ANONYMIZED,
+    BRANCH_SUFFIX_BACKUP,
+)
 from anon_git.utils.errors import fail
 from anon_git.utils.git import git
+
+
+# Colon-free (git ref names disallow ":"); PID + random suffix keep two runs
+# within the same second apart.
+def unique_timestamp():
+    return f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}_{random.randrange(BRANCH_RANDOM_RANGE)}"
 
 
 # Creates a new branch (default) or a backup branch (--current-branch, unless
@@ -17,12 +28,10 @@ def backup_branch(opts):
     if opts.dryrun:
         return
     current_branch = git("branch", "--show-current")
-    branch_label = current_branch or f"detached-{git('rev-parse', '--short', 'HEAD')}"
-    # Colon-free (git ref names disallow ":"); PID + random suffix for
-    # uniqueness within the same second.
-    timestamp = (
-        f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}_{random.randrange(BRANCH_RANDOM_RANGE)}"
+    branch_label = (
+        current_branch or f"{BRANCH_PREFIX_DETACHED}{git('rev-parse', '--short', 'HEAD')}"
     )
+    timestamp = unique_timestamp()
     if not opts.currentbranch:
         new_branch = f"{branch_label}{BRANCH_SUFFIX_ANONYMIZED}{timestamp}"
         # --quiet also silences git's own "Switched to a new branch" line.
