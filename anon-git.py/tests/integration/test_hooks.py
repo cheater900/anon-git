@@ -15,6 +15,7 @@ from helpers import (
     git,
     new_repo,
     run_cli,
+    write_executable,
 )
 
 from anon_git.constants import DEFAULT_DATE, DEFAULT_NAME, HOOK_MARKER
@@ -27,9 +28,7 @@ FOREIGN_SCRIPT = "#!/bin/sh\necho foreign\n"
 
 
 def write_foreign_script(path):
-    with open(path, "w") as fh:
-        fh.write(FOREIGN_SCRIPT)
-    os.chmod(path, 0o755)
+    write_executable(path, FOREIGN_SCRIPT)
 
 
 def run_install_hook():
@@ -83,8 +82,7 @@ def test_install_hook_refuses_global_hooks_path(repo, tmp_path):
 def test_hook_anonymizes_partial_commit_keeps_changes(repo):
     run_install_hook()
     for name in ("staged.txt", "committed.txt"):
-        with open(name, "w") as fh:
-            fh.write(f"{name}\n")
+        append_line(name, name)
     git("add", "staged.txt", "committed.txt")
     append_line("file_1.txt", "unstaged")
     git("commit", "-q", "-m", "Partial commit", "committed.txt")
@@ -96,8 +94,7 @@ def test_hook_anonymizes_partial_commit_keeps_changes(repo):
 def test_hook_restores_stashed_changes_when_killed(repo, tmp_path, monkeypatch):
     # Stands in for the interpreter: kills the hook mid-run.
     killer = tmp_path / "python"
-    killer.write_text('#!/bin/sh\nkill -TERM "$PPID"\nsleep 1\n')
-    killer.chmod(0o755)
+    write_executable(killer, '#!/bin/sh\nkill -TERM "$PPID"\nsleep 1\n')
     monkeypatch.setattr(sys, "executable", str(killer))
     install_hook()
     append_line("file_1.txt", "unstaged")
@@ -127,8 +124,7 @@ def test_hook_survives_interpreter_path_with_metacharacters(repo, tmp_path, monk
     odd_dir = tmp_path / 'odd "$dir`'
     odd_dir.mkdir()
     wrapper = odd_dir / "python"
-    wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
-    wrapper.chmod(0o755)
+    write_executable(wrapper, f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
     monkeypatch.setattr(sys, "executable", str(wrapper))
     install_hook()
     git("commit", "-q", "--allow-empty", "-m", "Hooked commit")
@@ -153,8 +149,7 @@ def test_hook_anonymizes_only_new_commit(repo, head_before):
     prior = git("show", "-s", "--pretty=fuller", "--date=iso", "HEAD")
     run_install_hook()
     for i in (21, 22):
-        with open(f"file_{i}.txt", "w") as fh:
-            fh.write(f"This is file {i}\n")
+        append_line(f"file_{i}.txt", f"This is file {i}")
         git("add", f"file_{i}.txt")
         git("commit", "-q", "-m", f"Add file_{i}.txt")
     assert commit_author("HEAD") == DEFAULT_AUTHOR

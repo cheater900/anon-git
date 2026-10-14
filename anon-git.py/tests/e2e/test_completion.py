@@ -6,7 +6,7 @@ import sys
 
 import pexpect
 import pytest
-from helpers import git
+from helpers import git, write_executable
 
 from anon_git.early_options import completion_path
 
@@ -22,8 +22,7 @@ def anon_git_on_path(tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrapper = bin_dir / "anon-git"
-    wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" -m anon_git "$@"\n')
-    wrapper.chmod(0o755)
+    write_executable(wrapper, f'#!/bin/sh\nexec "{sys.executable}" -m anon_git "$@"\n')
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
 
 

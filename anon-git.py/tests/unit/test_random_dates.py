@@ -3,11 +3,11 @@
 import random
 
 import pytest
-from helpers import EPOCH_2019, EPOCH_2020, SECONDS_PER_DAY, SECONDS_PER_HOUR
+from helpers import EPOCH_2019, EPOCH_2020, SECONDS_PER_DAY
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from anon_git.constants import KEPT_DAY, KEPT_MONTH, KEPT_YEAR
+from anon_git.constants import KEPT_DAY, KEPT_MONTH, KEPT_YEAR, SECONDS_PER_HOUR
 from anon_git.models import HistoryCommit
 from anon_git.random_dates import bucket_bounds, compute_random_dates, pick_epochs
 from anon_git.utils.dates import local_datetime

@@ -6,15 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from anon_git.constants import DEFAULT_EMAIL, DEFAULT_NAME
+from anon_git.constants import DEFAULT_EMAIL, DEFAULT_NAME, SECONDS_PER_HOUR
 
 COMMIT_COUNT = 20
 TEST_USER_NAME = "Jordan Blake"
 TEST_USER_EMAIL = "jordan.blake@example.com"
 DEFAULT_AUTHOR = f"{DEFAULT_NAME} <{DEFAULT_EMAIL}>"
 CLI = [sys.executable, "-m", "anon_git"]
-SECONDS_PER_HOUR = 3600
-SECONDS_PER_DAY = 86400
+SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR
 EPOCH_2019 = 1546300800
 EPOCH_2020 = 1577836800
 TEST_DATE = "2020-01-01 00:00:00 +0000"
@@ -22,6 +21,7 @@ SHELL_SCRIPT = Path(__file__).resolve().parents[2] / "anon-git.sh" / "anon-git.s
 # Dry-run preview straight to stdout.
 PAGER_CAT = {"PAGER": "cat"}
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+MODE_EXECUTABLE = 0o755
 # Rewrite the current branch in place: no prompt, no backup branch.
 REWRITE = ("--no-confirm", "--no-backup", "--current-branch")
 
@@ -45,6 +45,11 @@ def commit(message, date=None, cwd=None):
     if date is not None:
         env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
     git("commit", "-q", "--allow-empty", "-m", message, cwd=cwd, env=env)
+
+
+def write_executable(path, script):
+    Path(path).write_text(script)
+    os.chmod(path, MODE_EXECUTABLE)
 
 
 def append_line(path, line):
