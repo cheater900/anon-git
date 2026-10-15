@@ -39,8 +39,8 @@ follow the shell script's sections and functions, so the two can be compared.
 | `src/anon_git/branches.py`      | new/backup branch made before a rewrite                                |
 | `src/anon_git/random_dates.py`  | `--random-*` order-keeping random dates                                |
 | `src/anon_git/rewrite.py`       | filter-repo commit callback and in-process rewrite                     |
-| `src/anon_git/preview.py`       | `--dry-run` preview and pager                                          |
-| `src/anon_git/utils/`           | generic helpers: `git.py`, `dates.py`, `errors.py`                     |
+| `src/anon_git/preview.py`       | `--dry-run` preview entries, sent to the pager                         |
+| `src/anon_git/utils/`           | generic helpers: `git`, `dates`, `errors`, `terminal`, `fds` modules   |
 | `src/anon_git/__main__.py`      | `python -m anon_git`, used by the generated post-commit hook           |
 | `src/anon_git/completions/`     | bash/zsh/fish completion scripts served by `--print-completion`        |
 | `tests/helpers.py`              | shared test constants, git wrappers, repo/commit builders, CLI runners |
