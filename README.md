@@ -380,7 +380,7 @@ convenience:
   run it anywhere, and audit it in one read.
 - `anon-git.py` calls the `git_filter_repo` library directly. `anon-git.sh`
   instead passes its commit callback to `git filter-repo` as quoted Python
-  - [ ] code in a command-line argument.
+  code in a command-line argument.
 
 ## Docs
 
