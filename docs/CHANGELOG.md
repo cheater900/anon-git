@@ -5,6 +5,8 @@ this repository's own commits, so their dates are not real.
 
 ## Added
 
+- `anon-git.sh`: `just coverage` recipe, line coverage via optional
+  kcov; HTML report in `coverage/index.html`.
 - `anon-git.py`: Python port. Same flags, messages and exit codes; runs
   `git_filter_repo` in-process. Install with `uv tool install`, so shell-only
   `--install`, `--install-system` and `--uninstall` are dropped. Parity tests

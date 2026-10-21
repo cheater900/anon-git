@@ -10,6 +10,7 @@
 - [`shellcheck`](https://www.shellcheck.net/) — used by `just lint`
 - [`shfmt`](https://github.com/mvdan/sh) — used by `just format`
 - `expect` — only needed for the completion tests in `just test`/`just test-completion` (drives real bash/zsh/fish shells to check tab-completion)
+- [`kcov`](https://github.com/SimonKagstrom/kcov) — optional, only for `just coverage` (AUR `kcov`, `apt install kcov`)
 
 ## Workflow
 
@@ -18,6 +19,7 @@ just lint             # bash -n + shellcheck
 just format           # shfmt -w, 4-space indent
 just test             # bats tests/
 just test-completion  # bats tests/completion.bats
+just coverage         # kcov line coverage, HTML report in coverage/index.html
 just all              # lint, format, test, in order
 just sync-docs        # regenerate top-level README's ### Options block from `anon-git.sh --help`
 ```
@@ -83,6 +85,10 @@ Every test runs in its own copy of the template repo under `$BATS_TEST_TMPDIR`,
 so no test sees another's leftovers; bats deletes it afterwards. Bats prints a
 test's output only when it fails, including the `target HEAD~N` line from tests
 that pick a random commit.
+
+`just coverage` runs the suite under kcov and shows functions, branches and
+error paths the suite never reaches. It runs several times slower than `just
+test`.
 
 The test `tests/test_manually.sh` creates a disposable repo with sample commits
 and drops you into it, for manual/interactive poking at the script.

@@ -385,7 +385,6 @@ convenience:
 ## Docs
 
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): planned work
-- [`docs/IDEA.md`](docs/IDEA.md): unplanned ideas
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md): change history
 - [`anon-git.sh/docs/`](anon-git.sh/docs/): specific documentation for shell implementation
 - [`anon-git.py/docs/`](anon-git.py/docs/): specific documentation for python implementation
