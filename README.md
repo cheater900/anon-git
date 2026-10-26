@@ -346,20 +346,14 @@ source <(anon-git --print-completion)
   fresh clone). This is safe here because the script always rewrites a
   new/backup branch first, but it does mean you're relying on that branch, not
   on filter-repo, to protect your other branches/history.
-- Rewriting a commit invalidates any GPG signature on it (same as `git
-  filter-branch`/`git rebase`); re-sign afterward if you sign your commits
 - To temporarily disable the hook run `chmod -x .git/hooks/post-commit`
 - Consider using environment variables (`export ANON_GIT_NAME="..."` etc.)
   instead of hard-coding flags in the hook
 - Consider squashing commits or using merge requests from anonymous remotes
 - Only author/committer name, email and date get rewritten. Identities can
-  still leak through:
-  - Message trailers (`Signed-off-by:`, `Co-authored-by:`, ...) stay in the
-    commit message as written
-  - Annotated tags keep their tagger name, email and date
-  - The original branch stays untouched next to the anonymized copy, so
-    `git push --all` publishes both; push only the anonymized branch, or
-    delete the original once satisfied
+  still leak through message trailers, annotated tags and the original
+  branch: see [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md), also for GPG
+  signatures
 - The script's scratch files (the `--dry-run` preview, `git filter-repo`'s log)
   are cleaned up by an `EXIT` trap, so killing it mid-run (Ctrl-C, a CI timeout,
   ...) doesn't leave them behind in `/tmp` either
@@ -386,6 +380,7 @@ convenience:
 
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): planned work
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md): change history
+- [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md): known issues shared by both implementations
 - [`anon-git.sh/docs/`](anon-git.sh/docs/): specific documentation for shell implementation
 - [`anon-git.py/docs/`](anon-git.py/docs/): specific documentation for python implementation
 

@@ -11,7 +11,8 @@ this repository's own commits, so their dates are not real.
   `git_filter_repo` in-process. Install with `uv tool install`, so shell-only
   `--install`, `--install-system` and `--uninstall` are dropped. Parity tests
   compare its output with `anon-git.sh`.
-- Docs: shell `KNOWN_ISSUES`; Python `DEVELOPMENT`, `NOTES`, `KNOWN_ISSUES`;
+- Docs: top-level `KNOWN_ISSUES` for issues shared by both implementations;
+  shell `KNOWN_ISSUES`; Python `DEVELOPMENT`, `NOTES`, `KNOWN_ISSUES`;
   top-level `IDEA`.
 - `--random-time`, `--random-day`, `--random-month`: randomize finer date
   fields, keep relative commit order.
