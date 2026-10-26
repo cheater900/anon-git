@@ -88,7 +88,7 @@ that pick a random commit.
 
 `just coverage` runs the suite under kcov and shows functions, branches and
 error paths the suite never reaches. It runs several times slower than `just
-test`.
+test`. See [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) for lines kcov misreports.
 
 The test `tests/test_manually.sh` creates a disposable repo with sample commits
 and drops you into it, for manual/interactive poking at the script.
