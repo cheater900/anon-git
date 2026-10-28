@@ -1,6 +1,15 @@
 """Runs git with list args, never through a shell."""
 
+import shutil
 import subprocess
+
+from anon_git.utils.errors import fail
+
+
+# Without it, the first git call dies with a FileNotFoundError traceback.
+def require_git():
+    if shutil.which("git") is None:
+        fail("Error: git not found on $PATH; anon-git needs it.")
 
 
 def git(*args):

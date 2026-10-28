@@ -310,5 +310,60 @@ def test_failed_random_dates_leave_no_branch(repo):
     )
     branches_before = branch_count()
     result = run_cli("--no-confirm", "--random-time", "HEAD")
-    assert result.returncode != 0
+    assert result.returncode == 1
+    assert "outside years 1..9999" in result.stderr
     assert branch_count() == branches_before
+
+
+FAR_DATE = "253402300800 +0000"
+
+
+def checkout_far_commit():
+    checkout_raw_commit(
+        f"tree {EMPTY_TREE}\nparent {head()}\n"
+        f"author A <a@b> {FAR_DATE}\ncommitter A <a@b> {FAR_DATE}\n\nfar\n".encode()
+    )
+
+
+@pytest.mark.parametrize("args", [["--dry-run"], ["--keep-year", *REWRITE], [*REWRITE]])
+def test_year_10000_target_rejected_without_traceback(repo, args):
+    checkout_far_commit()
+    head_before = head()
+    result = run_cli(*args, "HEAD", env=PAGER_CAT)
+    assert result.returncode == 1
+    assert f'has date "{FAR_DATE}" outside years 1..9999' in result.stderr
+    assert "Traceback" not in result.stderr
+    assert head() == head_before
+
+
+def test_year_10000_random_anchor_rejected(repo):
+    checkout_far_commit()
+    git("commit", "-q", "--allow-empty", "-m", "child")
+    result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
+    assert result.returncode == 1
+    assert "outside years 1..9999" in result.stderr
+
+
+def test_year_10000_untouched_commit_ignored(repo):
+    checkout_far_commit()
+    git("commit", "-q", "--allow-empty", "-m", "child")
+    result = run_cli(*REWRITE, "--keep-year", "HEAD")
+    assert result.returncode == 0, result.stderr
+
+
+def test_missing_git_reports_error_not_traceback(repo, tmp_path):
+    result = run_cli("--dry-run", "HEAD", env={"PATH": str(tmp_path)})
+    assert result.returncode == 1
+    assert result.stderr == "Error: git not found on $PATH; anon-git needs it.\n"
+
+
+def test_filter_repo_cache_symlink_removed_not_followed(repo, tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    (target / "keep").touch()
+    cache = Path(git("rev-parse", "--absolute-git-dir")) / "filter-repo"
+    cache.symlink_to(target)
+    result = run_cli("--dry-run", "HEAD", env=PAGER_CAT)
+    assert result.returncode == 0, result.stderr
+    assert not cache.is_symlink()
+    assert (target / "keep").exists()

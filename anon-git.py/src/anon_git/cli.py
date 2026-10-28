@@ -16,6 +16,7 @@ from anon_git.utils.errors import fail
 from anon_git.validation import (
     require_branch_to_overwrite,
     require_reachable,
+    require_supported_dates,
     require_target,
     safety_checks,
     validate_date,
@@ -31,6 +32,7 @@ def run(argv):
     validate_date(opts)
     validate_identity(opts)
     require_reachable(opts)
+    require_supported_dates(opts)
     require_branch_to_overwrite(opts)
     verbose_info(opts)
     confirm(opts)

@@ -30,10 +30,13 @@ from anon_git.utils.git import git
 
 
 # git-filter-repo caches metadata in .git/filter-repo/; reusing it after
-# certain repo state changes hits a known assertion bug in the tool.
+# certain repo state changes hits a known assertion bug in the tool. A
+# symlink is removed itself, never followed (like `rm -rf` in anon-git.sh).
 def clean_cache():
     cache = os.path.join(git("rev-parse", "--git-dir"), "filter-repo")
-    if os.path.isdir(cache):
+    if os.path.islink(cache):
+        os.remove(cache)
+    elif os.path.isdir(cache):
         shutil.rmtree(cache)
 
 

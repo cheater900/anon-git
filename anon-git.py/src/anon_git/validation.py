@@ -1,17 +1,20 @@
 """Checks that run before anything is touched."""
 
+import subprocess
 import sys
 
 from anon_git.constants import IDENT_FORBIDDEN_CHARS
 from anon_git.early_options import show_help
-from anon_git.utils.dates import parse_target_date
+from anon_git.random_dates import find_anchors, read_history
+from anon_git.utils.dates import is_supported_git_date, parse_target_date
 from anon_git.utils.errors import fail
-from anon_git.utils.git import git, git_ok
+from anon_git.utils.git import git, git_ok, require_git
 
 
 # Dies unless inside a git repo with a clean working tree. Everything after
 # this can assume a usable repo.
 def safety_checks():
+    require_git()
     if not git_ok("rev-parse", "--git-dir"):
         fail("AnonGit must be run inside a git repository.")
     # Bare repo or inside .git: the dirty-tree check below would misreport.
@@ -82,3 +85,35 @@ def require_reachable(opts):
                 f"Error: commit {git('rev-parse', '--short', commit)} is not reachable "
                 "from HEAD; check out a branch containing it first."
             )
+
+
+# Author + committer dates of the commits the rewrite parses: targets, plus
+# their real neighbors under --random-*. Lines: "<hash> <epoch> <offset>
+# <epoch> <offset>".
+def parsed_commit_dates(opts):
+    log_format = ("--format=%H %ad %cd", "--date=raw")
+    if opts.entirehistory:
+        return git("log", *log_format, "HEAD")
+    commits = set(opts.commits)
+    if opts.randomtime or opts.randomday or opts.randommonth:
+        commits |= find_anchors(read_history(), commits)
+    return subprocess.run(
+        ["git", "log", "--no-walk=unsorted", "--stdin", *log_format],
+        input="".join(f"{commit}\n" for commit in commits),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+# A date outside years 1..9999 would crash the rewrite after the new/backup
+# branch exists. git fsck rejects such commits (badDate) anyway.
+def require_supported_dates(opts):
+    for line in parsed_commit_dates(opts).splitlines():
+        commit, author_epoch, author_offset, committer_epoch, committer_offset = line.split()
+        for date in (f"{author_epoch} {author_offset}", f"{committer_epoch} {committer_offset}"):
+            if not is_supported_git_date(date.encode()):
+                fail(
+                    f'Error: commit {git("rev-parse", "--short", commit)} has date "{date}" '
+                    "outside years 1..9999, which anon-git can't rewrite."
+                )

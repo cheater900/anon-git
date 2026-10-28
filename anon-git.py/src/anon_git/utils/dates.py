@@ -49,6 +49,15 @@ def parse_git_date(date_bytes):
     )
 
 
+# datetime covers years 1..9999 only; git stores any epoch.
+def is_supported_git_date(date_bytes):
+    try:
+        parse_git_date(date_bytes)
+    except (ValueError, OverflowError):
+        return False
+    return True
+
+
 # Same digits, relabeled (not converted) as UTC.
 def as_utc_epoch(dt):
     return int(dt.replace(tzinfo=timezone.utc).timestamp())

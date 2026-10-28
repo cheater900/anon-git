@@ -219,3 +219,40 @@ def test_hook_with_missing_install_explains_and_lets_commit_through(repo, monkey
     assert result.returncode == 0
     assert "/nonexistent/python missing, not anonymized" in result.stderr
     assert git("log", "-1", "--format=%s") == "after uninstall"
+
+
+needs_permission_checks = pytest.mark.skipif(
+    os.geteuid() == 0, reason="root bypasses file permissions"
+)
+
+
+@needs_permission_checks
+@pytest.mark.parametrize("flag", ["--install-hook", "--uninstall-hook"])
+def test_unreadable_hook_reports_error(repo, flag):
+    run_install_hook()
+    os.chmod(HOOK_FILE, 0)
+    result = run_cli(flag)
+    assert result.returncode == 1
+    assert result.stderr.startswith("Error: cannot read ")
+    assert result.stderr.rstrip().endswith("post-commit: Permission denied")
+
+
+@needs_permission_checks
+def test_unwritable_hooks_dir_reports_error(repo):
+    os.chmod(".git/hooks", 0o555)
+    result = run_cli("--install-hook")
+    os.chmod(".git/hooks", 0o755)
+    assert result.returncode == 1
+    assert result.stderr.startswith("Error: cannot write ")
+    assert result.stderr.rstrip().endswith("post-commit: Permission denied")
+
+
+@needs_permission_checks
+def test_unremovable_hook_reports_error(repo):
+    run_install_hook()
+    os.chmod(".git/hooks", 0o555)
+    result = run_cli("--uninstall-hook")
+    os.chmod(".git/hooks", 0o755)
+    assert result.returncode == 1
+    assert result.stderr.startswith("Error: failed to remove ")
+    assert result.stderr.rstrip().endswith("post-commit: Permission denied")

@@ -24,8 +24,6 @@ Identities can still leak through:
 
 - Rewriting a commit invalidates any GPG signature on it, same as `git
   filter-branch` or `git rebase`. Re-sign afterward if you sign your commits.
-- A commit timestamp beyond year 9999 raises a Python `ValueError` traceback.
-  `git fsck` rejects such commits (`badDate`), so real repos don't carry them.
 
 ## Hook install
 

@@ -9,6 +9,9 @@ Shell implementation only. Issues shared with `anon-git.py` live in
   bash, so kcov can't trace it. kcov also marks some heredocs, `case` arms
   and multi-line commands as missed. Python-side coverage needs
   `anon-git.py`'s tests.
+- A commit timestamp beyond year 9999 makes the embedded Python raise a
+  `ValueError` traceback. `git fsck` rejects such commits (`badDate`), so
+  real repos don't carry them.
 - Missing `git` binary prints "AnonGit must be run inside a git repository."
   Misleading, but anon-git is useless without `git` anyway.
 - An unreadable post-commit hook that anon-git did install is reported as
