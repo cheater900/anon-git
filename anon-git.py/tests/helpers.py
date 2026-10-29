@@ -59,9 +59,18 @@ def append_line(path, line):
 
 # Writes a commit object verbatim (bypassing git's own checks) and resets
 # HEAD to it.
-def checkout_raw_commit(raw):
+# literally: skip git's format checks, to store a malformed commit.
+def checkout_raw_commit(raw, literally=False):
     sha = subprocess.run(
-        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+        [
+            "git",
+            "hash-object",
+            "-t",
+            "commit",
+            "-w",
+            "--stdin",
+            *(["--literally"] if literally else []),
+        ],
         input=raw,
         capture_output=True,
         check=True,

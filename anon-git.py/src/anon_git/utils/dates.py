@@ -53,7 +53,7 @@ def parse_git_date(date_bytes):
 def is_supported_git_date(date_bytes):
     try:
         parse_git_date(date_bytes)
-    except (ValueError, OverflowError):
+    except (ValueError, OverflowError, OSError):
         return False
     return True
 

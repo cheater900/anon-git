@@ -5,6 +5,7 @@ import sys
 
 from anon_git.constants import IDENT_FORBIDDEN_CHARS
 from anon_git.early_options import show_help
+from anon_git.preview import decode_metadata
 from anon_git.random_dates import find_anchors, read_history
 from anon_git.utils.dates import is_supported_git_date, parse_target_date
 from anon_git.utils.errors import fail
@@ -87,33 +88,36 @@ def require_reachable(opts):
             )
 
 
-# Author + committer dates of the commits the rewrite parses: targets, plus
-# their real neighbors under --random-*. Lines: "<hash> <epoch> <offset>
-# <epoch> <offset>".
+# Raw author + committer dates, as fast-export hands them to the rewrite,
+# of the commits it parses: targets, plus their real neighbors under
+# --random-*. `%ad` would show a malformed or overflowing date as empty or 0.
+# Yields (hash, date bytes).
 def parsed_commit_dates(opts):
-    log_format = ("--format=%H %ad %cd", "--date=raw")
-    if opts.entirehistory:
-        return git("log", *log_format, "HEAD")
     commits = set(opts.commits)
-    if opts.randomtime or opts.randomday or opts.randommonth:
+    if not opts.entirehistory and (opts.randomtime or opts.randomday or opts.randommonth):
         commits |= find_anchors(read_history(), commits)
-    return subprocess.run(
-        ["git", "log", "--no-walk=unsorted", "--stdin", *log_format],
-        input="".join(f"{commit}\n" for commit in commits),
+    revs = ["HEAD"] if opts.entirehistory else ["--no-walk=unsorted", "--stdin"]
+    log = subprocess.run(
+        ["git", "log", "--format=raw", *revs],
+        input="".join(f"{commit}\n" for commit in commits).encode(),
         capture_output=True,
-        text=True,
         check=True,
     ).stdout
+    commit = None
+    for line in log.splitlines():
+        if line.startswith(b"commit "):
+            commit = line.split()[1].decode()
+        elif line.startswith((b"author ", b"committer ")):
+            yield commit, line.rpartition(b">")[2].strip()
 
 
-# A date outside years 1..9999 would crash the rewrite after the new/backup
-# branch exists. git fsck rejects such commits (badDate) anyway.
+# A malformed date or one outside years 1..9999 would crash the rewrite
+# after the new/backup branch exists. git fsck rejects such commits anyway.
 def require_supported_dates(opts):
-    for line in parsed_commit_dates(opts).splitlines():
-        commit, author_epoch, author_offset, committer_epoch, committer_offset = line.split()
-        for date in (f"{author_epoch} {author_offset}", f"{committer_epoch} {committer_offset}"):
-            if not is_supported_git_date(date.encode()):
-                fail(
-                    f'Error: commit {git("rev-parse", "--short", commit)} has date "{date}" '
-                    "outside years 1..9999, which anon-git can't rewrite."
-                )
+    for commit, date in parsed_commit_dates(opts):
+        if not is_supported_git_date(date):
+            fail(
+                f"Error: commit {git('rev-parse', '--short', commit)} has malformed or "
+                f'out-of-range date "{decode_metadata(date)}" (years 1..9999 only), '
+                "which anon-git can't rewrite."
+            )

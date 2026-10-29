@@ -311,17 +311,19 @@ def test_failed_random_dates_leave_no_branch(repo):
     branches_before = branch_count()
     result = run_cli("--no-confirm", "--random-time", "HEAD")
     assert result.returncode == 1
-    assert "outside years 1..9999" in result.stderr
+    assert UNSUPPORTED_DATE_ERROR in result.stderr
     assert branch_count() == branches_before
 
 
 FAR_DATE = "253402300800 +0000"
+UNSUPPORTED_DATE_ERROR = "malformed or out-of-range date"
 
 
-def checkout_far_commit():
+def checkout_far_commit(date=FAR_DATE):
     checkout_raw_commit(
         f"tree {EMPTY_TREE}\nparent {head()}\n"
-        f"author A <a@b> {FAR_DATE}\ncommitter A <a@b> {FAR_DATE}\n\nfar\n".encode()
+        f"author A <a@b> {date}\ncommitter A <a@b> {FAR_DATE}\n\nfar\n".encode(),
+        literally=True,
     )
 
 
@@ -331,9 +333,32 @@ def test_year_10000_target_rejected_without_traceback(repo, args):
     head_before = head()
     result = run_cli(*args, "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
-    assert f'has date "{FAR_DATE}" outside years 1..9999' in result.stderr
+    assert f'{UNSUPPORTED_DATE_ERROR} "{FAR_DATE}" (years 1..9999 only)' in result.stderr
     assert "Traceback" not in result.stderr
     assert head() == head_before
+
+
+# `%ad` shows these as empty or "0 +0000"; fast-export passes the raw bytes.
+@pytest.mark.parametrize(
+    "date", ["99999999999999999999 +0000", "abc +0000", "1700000000", "1700000000 +00\x1b[31m"]
+)
+def test_malformed_or_overflowing_date_rejected(repo, date):
+    checkout_far_commit(date)
+    head_before = head()
+    result = run_cli("--keep-year", *REWRITE, "HEAD")
+    assert result.returncode == 1
+    assert UNSUPPORTED_DATE_ERROR in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "\x1b" not in result.stderr
+    assert head() == head_before
+
+
+def test_year_10000_rejected_in_entire_history(repo):
+    checkout_far_commit()
+    git("commit", "-q", "--allow-empty", "-m", "child")
+    result = run_cli("--entire-history", "--keep-year", *REWRITE)
+    assert result.returncode == 1
+    assert UNSUPPORTED_DATE_ERROR in result.stderr
 
 
 def test_year_10000_random_anchor_rejected(repo):
@@ -341,7 +366,7 @@ def test_year_10000_random_anchor_rejected(repo):
     git("commit", "-q", "--allow-empty", "-m", "child")
     result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
-    assert "outside years 1..9999" in result.stderr
+    assert UNSUPPORTED_DATE_ERROR in result.stderr
 
 
 def test_year_10000_untouched_commit_ignored(repo):
