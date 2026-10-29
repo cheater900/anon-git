@@ -15,10 +15,10 @@ load test_helper
     # even outside a repository and print a version string.
     run ./anon-git.sh --version
     assert_success
-    assert_output --regexp '^anon-git [0-9]+\.[0-9]+\.[0-9]+$'
+    assert_output --regexp '^anon-git [0-9]+\.[0-9]+\.[0-9]+ \(bash\)$'
     run ./anon-git.sh -v
     assert_success
-    assert_output --regexp '^anon-git [0-9]+\.[0-9]+\.[0-9]+$'
+    assert_output --regexp '^anon-git [0-9]+\.[0-9]+\.[0-9]+ \(bash\)$'
     # Mirrors "outside git repo fails cleanly" (regression.bats).
     cd_outside_repo
     run ./anon-git.sh --version

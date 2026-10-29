@@ -8,7 +8,7 @@ from helpers import PAGER_CAT, append_line, head, run_cli
 from anon_git.constants import DEFAULT_EMAIL, FLAGS_DROPPED
 from anon_git.early_options import completion_path
 
-VERSION_RE = r"^anon-git [0-9]+\.[0-9]+\.[0-9]+\n$"
+VERSION_RE = r"^anon-git [0-9]+\.[0-9]+\.[0-9]+ \(python\)\n$"
 
 
 def test_help_shows_usage(repo):

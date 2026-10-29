@@ -36,8 +36,8 @@ anon-git --dry-run HEAD~2
 ```
 
 - The executable is `anon-git`, the same name `anon-git.sh --install` uses.
-  Whichever comes first on `$PATH` wins; `anon-git --version` does not tell
-  them apart.
+  Whichever comes first on `$PATH` wins; `anon-git --version` ends in
+  `(python)` or `(bash)` to tell them apart.
 - `--install`, `--install-system` and `--uninstall` don't exist here: use
   `uv tool install`/`uv tool uninstall`. Passing one exits 1 with that hint.
 - The post-commit hook from `--install-hook` calls this exact install

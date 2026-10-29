@@ -229,7 +229,7 @@ EOF
 }
 
 show_version() {
-    printf 'anon-git %s\n' "$ANON_GIT_VERSION"
+    printf 'anon-git %s (bash)\n' "$ANON_GIT_VERSION"
     exit 0
 }
 

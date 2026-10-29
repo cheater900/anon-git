@@ -33,6 +33,8 @@ this repository's own commits, so their dates are not real.
 
 ## Changed
 
+- `--version` names the implementation: `anon-git 0.1.0 (bash)` or
+  `anon-git 0.1.0 (python)`.
 - Shell implementation moved into `anon-git.sh/`.
 - Shell usage docs merged into top-level `README.md`; `anon-git.py/README.md`
   covers only Python install + usage. Shell `CONTRIBUTING.md` moved to

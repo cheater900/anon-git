@@ -30,7 +30,7 @@ def show_help():
 
 
 def show_version():
-    print(f"anon-git {VERSION}")
+    print(f"anon-git {VERSION} (python)")
 
 
 def list_flags():
