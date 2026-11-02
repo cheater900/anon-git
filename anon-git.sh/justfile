@@ -17,7 +17,7 @@ test:
 
 # Line coverage of anon-git.sh via kcov (optional tool); HTML report in coverage/index.html
 coverage:
-    kcov --include-path={{justfile_directory()}}/{{SCRIPT}} coverage/ bats tests/
+    kcov {{quote("--include-path=" + justfile_directory() / SCRIPT)}} coverage/ bats tests/
 
 # Run only the shell-completion tests (bash/zsh/fish, via expect)
 test-completion:
