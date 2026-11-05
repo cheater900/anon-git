@@ -1,12 +1,15 @@
 """--install-hook / --uninstall-hook and the generated hook."""
 
 import os
+import resource
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 from helpers import (
+    CLI,
     DEFAULT_AUTHOR,
     PAGER_CAT,
     append_line,
@@ -256,3 +259,21 @@ def test_unremovable_hook_reports_error(repo):
     assert result.returncode == 1
     assert result.stderr.startswith("Error: failed to remove ")
     assert result.stderr.rstrip().endswith("post-commit: Permission denied")
+
+
+def limit_file_size():
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (16, 16))
+
+
+# File size limit: the write fails with EFBIG partway, like a full disk.
+def test_failed_reinstall_keeps_installed_hook(repo):
+    run_install_hook()
+    hook_before = Path(HOOK_FILE).read_text()
+    result = subprocess.run(
+        [*CLI, "--install-hook"], capture_output=True, text=True, preexec_fn=limit_file_size
+    )
+    assert result.returncode == 1
+    assert result.stderr.startswith("Error: cannot write ")
+    assert Path(HOOK_FILE).read_text() == hook_before
+    assert not [name for name in os.listdir(".git/hooks") if name.startswith(".post-commit.")]

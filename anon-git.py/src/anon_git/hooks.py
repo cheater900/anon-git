@@ -3,6 +3,7 @@
 import os
 import shlex
 import sys
+import tempfile
 
 from anon_git.constants import (
     FLAG_INSTALL_HOOK,
@@ -58,6 +59,23 @@ def require_repo_local_hooks_path():
     )
 
 
+# Temp file renamed over the hook: a failed write (e.g. disk full) never
+# truncates an installed hook into one without HOOK_MARKER, which both
+# --install-hook and --uninstall-hook would then refuse to touch.
+def write_hook(hook_file, content):
+    hooks_dir = os.path.dirname(hook_file)
+    os.makedirs(hooks_dir, exist_ok=True)
+    fd, temp_path = tempfile.mkstemp(dir=hooks_dir, prefix=".post-commit.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.chmod(temp_path, HOOK_FILE_MODE)
+        os.replace(temp_path, hook_file)
+    finally:
+        if os.path.lexists(temp_path):
+            os.remove(temp_path)
+
+
 # --install-hook: re-anonymizes HEAD in place after every commit, with
 # --no-backup (would accumulate one branch per commit) and --quiet. Calls
 # this exact interpreter, never whatever `anon-git` is first on $PATH.
@@ -72,10 +90,7 @@ def install_hook():
         )
     header = HOOK_HEADER.format(marker=HOOK_MARKER, interpreter=shlex.quote(sys.executable))
     try:
-        os.makedirs(os.path.dirname(hook_file), exist_ok=True)
-        with open(hook_file, "w", encoding="utf-8") as fh:
-            fh.write(header + HOOK_BODY)
-        os.chmod(hook_file, HOOK_FILE_MODE)
+        write_hook(hook_file, header + HOOK_BODY)
     except OSError as exc:
         fail(f"Error: cannot write {hook_file}: {exc.strerror}")
     print(f"Installed post-commit hook: {hook_file}")
