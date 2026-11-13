@@ -52,7 +52,8 @@ def main(argv=None):
     try:
         run(sys.argv[1:] if argv is None else argv)
     except subprocess.CalledProcessError as exc:
-        fail(f"Error: {shlex.join(exc.cmd)} failed: {(exc.stderr or '').strip()}")
+        # Bytes from byte-mode runs (e.g. the raw date check), str otherwise.
+        fail(f"Error: {shlex.join(exc.cmd)} failed: {os.fsdecode(exc.stderr or '').strip()}")
     except KeyboardInterrupt:
         # Ctrl-C mid-run: a backup/new branch may already exist; say so
         # instead of dumping a traceback.

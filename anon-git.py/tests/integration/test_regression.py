@@ -282,9 +282,10 @@ def test_ctrl_c_reports_interrupt_not_traceback(repo, monkeypatch, capsys):
     assert "Interrupted" in capsys.readouterr().err
 
 
-def test_git_failure_reports_command_not_traceback(repo, monkeypatch, capsys):
+@pytest.mark.parametrize("stderr", ["fatal: boom\n", b"fatal: boom\n"])
+def test_git_failure_reports_command_not_traceback(repo, monkeypatch, capsys, stderr):
     def git_fails():
-        raise subprocess.CalledProcessError(128, ["git", "rev-parse"], stderr="fatal: boom\n")
+        raise subprocess.CalledProcessError(128, ["git", "rev-parse"], stderr=stderr)
 
     monkeypatch.setattr(cli, "safety_checks", git_fails)
     with pytest.raises(SystemExit) as exc:
