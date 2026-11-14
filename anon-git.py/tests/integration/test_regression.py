@@ -393,3 +393,12 @@ def test_filter_repo_cache_symlink_removed_not_followed(repo, tmp_path):
     assert result.returncode == 0, result.stderr
     assert not cache.is_symlink()
     assert (target / "keep").exists()
+
+
+@pytest.mark.parametrize("date", ["abc +0000", "1700000000", "99999999999999999999 +0000"])
+def test_malformed_random_target_rejected_without_traceback(repo, date):
+    checkout_far_commit(date)
+    result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
+    assert result.returncode == 1
+    assert UNSUPPORTED_DATE_ERROR in result.stderr
+    assert "Traceback" not in result.stderr

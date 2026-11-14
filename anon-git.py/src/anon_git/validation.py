@@ -5,8 +5,9 @@ import sys
 
 from anon_git.constants import IDENT_FORBIDDEN_CHARS
 from anon_git.early_options import show_help
+from anon_git.models import HistoryCommit
 from anon_git.preview import decode_metadata
-from anon_git.random_dates import find_anchors, read_history
+from anon_git.random_dates import find_anchors
 from anon_git.utils.dates import is_supported_git_date, parse_target_date
 from anon_git.utils.errors import fail
 from anon_git.utils.git import git, git_ok, require_git
@@ -88,6 +89,14 @@ def require_reachable(opts):
             )
 
 
+# HEAD's commit graph alone: read_history parses `%ad`, which a malformed
+# date leaves empty. find_anchors reads only hash + parents.
+def commit_graph():
+    for line in git("rev-list", "--parents", "HEAD").splitlines():
+        commit, *parents = line.split()
+        yield HistoryCommit(commit, 0, "", parents)
+
+
 # Raw author + committer dates, as fast-export hands them to the rewrite,
 # of the commits it parses: targets, plus their real neighbors under
 # --random-*. `%ad` would show a malformed or overflowing date as empty or 0.
@@ -95,7 +104,7 @@ def require_reachable(opts):
 def parsed_commit_dates(opts):
     commits = set(opts.commits)
     if not opts.entirehistory and (opts.randomtime or opts.randomday or opts.randommonth):
-        commits |= find_anchors(read_history(), commits)
+        commits |= find_anchors(commit_graph(), commits)
     revs = ["HEAD"] if opts.entirehistory else ["--no-walk=unsorted", "--stdin"]
     log = subprocess.run(
         ["git", "log", "--format=raw", *revs],
