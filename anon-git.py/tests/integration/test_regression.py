@@ -402,3 +402,17 @@ def test_malformed_random_target_rejected_without_traceback(repo, date):
     assert result.returncode == 1
     assert UNSUPPORTED_DATE_ERROR in result.stderr
     assert "Traceback" not in result.stderr
+
+
+# Wall clock 9999-12-31 23:00 -0200, real instant in year 10000.
+def test_year_10000_instant_random_anchor_rejected(repo):
+    date = "253402304400 -0200"
+    checkout_raw_commit(
+        f"tree {EMPTY_TREE}\nparent {head()}\n"
+        f"author A <a@b> {date}\ncommitter A <a@b> {date}\n\nfar\n".encode(),
+        literally=True,
+    )
+    git("commit", "-q", "--allow-empty", "-m", "child")
+    result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
+    assert result.returncode == 1
+    assert f'{UNSUPPORTED_DATE_ERROR} "{date}"' in result.stderr

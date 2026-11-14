@@ -49,10 +49,12 @@ def parse_git_date(date_bytes):
     )
 
 
-# datetime covers years 1..9999 only; git stores any epoch.
+# datetime covers years 1..9999 only; git stores any epoch. Both the
+# wall-clock date and the real instant (random-date anchors) must fit.
 def is_supported_git_date(date_bytes):
     try:
         parse_git_date(date_bytes)
+        datetime.fromtimestamp(split_git_date(date_bytes)[0], tz=timezone.utc)
     except (ValueError, OverflowError, OSError):
         return False
     return True
