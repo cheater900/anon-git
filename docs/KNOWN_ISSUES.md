@@ -24,9 +24,3 @@ Identities can still leak through:
 
 - Rewriting a commit invalidates any GPG signature on it, same as `git
   filter-branch` or `git rebase`. Re-sign afterward if you sign your commits.
-
-## Hook install
-
-- `--install-hook` checks the hook file, then writes it; a symlink swapped in
-  between is followed. Swapping it needs write access to `.git`, which
-  already allows running code via hooks.

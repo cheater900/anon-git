@@ -51,8 +51,10 @@ this repository's own commits, so their dates are not real.
 
 - `anon-git.py`: clear errors instead of tracebacks for missing `git`,
   unreadable, unwritable or unremovable post-commit hook, and malformed,
-  overflowing or past-year-9999 target commit dates (rejected before branch
-  creation). Symlinked
+  overflowing or past-year-9999 target commit dates, checked in local time and
+  UTC (rejected before branch creation). Hook written via temp file + rename:
+  failed reinstall keeps installed hook, symlink at hook path is replaced, not
+  followed. Symlinked
   `.git/filter-repo` cache removed, not followed, like `anon-git.sh`.
 - Non-UTF-8 `--name`/`--email` bytes (e.g. from Latin-1 terminal) written
   as given. Rewrite no longer crashes with `UnicodeEncodeError` after branch

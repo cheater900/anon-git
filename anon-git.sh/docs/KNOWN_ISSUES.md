@@ -18,3 +18,7 @@ Shell implementation only. Issues shared with `anon-git.py` live in
   "not installed by anon-git" by `--install-hook` and `--uninstall-hook`.
   The marker check can't read the file; making it unreadable needs write
   access to `.git`.
+- `--install-hook` checks the hook file, then writes it; a symlink swapped in
+  between is followed. Swapping it needs write access to `.git`, which
+  already allows running code via hooks. `anon-git.py` renames a temp file
+  over the hook instead, so it replaces the symlink.
