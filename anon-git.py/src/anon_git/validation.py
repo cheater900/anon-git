@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from datetime import MAXYEAR, MINYEAR
 
 from anon_git.constants import IDENT_FORBIDDEN_CHARS
 from anon_git.early_options import show_help
@@ -127,6 +128,6 @@ def require_supported_dates(opts):
         if not is_supported_git_date(date):
             fail(
                 f"Error: commit {git('rev-parse', '--short', commit)} has malformed or "
-                f'out-of-range date "{decode_metadata(date)}" (years 1..9999 only), '
+                f'out-of-range date "{decode_metadata(date)}" (years {MINYEAR}..{MAXYEAR} only), '
                 "which anon-git can't rewrite."
             )
