@@ -34,7 +34,7 @@ def hook_is_ours(hook_file):
         with open(hook_file, encoding="utf-8", errors="replace") as fh:
             return HOOK_MARKER in fh.read()
     except OSError as exc:
-        fail(f"Error: cannot read {hook_file}: {exc.strerror}")
+        fail(f"Error: failed to read {hook_file}: {exc.strerror}")
 
 
 def require_work_tree_for(flag):
@@ -92,7 +92,7 @@ def install_hook():
     try:
         write_hook(hook_file, header + HOOK_BODY)
     except OSError as exc:
-        fail(f"Error: cannot write {hook_file}: {exc.strerror}")
+        fail(f"Error: failed to write {hook_file}: {exc.strerror}")
     print(f"Installed post-commit hook: {hook_file}")
 
 

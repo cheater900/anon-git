@@ -236,7 +236,7 @@ def test_unreadable_hook_reports_error(repo, flag):
     os.chmod(HOOK_FILE, 0)
     result = run_cli(flag)
     assert result.returncode == 1
-    assert result.stderr.startswith("Error: cannot read ")
+    assert result.stderr.startswith("Error: failed to read ")
     assert result.stderr.rstrip().endswith("post-commit: Permission denied")
 
 
@@ -246,7 +246,7 @@ def test_unwritable_hooks_dir_reports_error(repo):
     result = run_cli("--install-hook")
     os.chmod(".git/hooks", 0o755)
     assert result.returncode == 1
-    assert result.stderr.startswith("Error: cannot write ")
+    assert result.stderr.startswith("Error: failed to write ")
     assert result.stderr.rstrip().endswith("post-commit: Permission denied")
 
 
@@ -274,6 +274,6 @@ def test_failed_reinstall_keeps_installed_hook(repo):
         [*CLI, "--install-hook"], capture_output=True, text=True, preexec_fn=limit_file_size
     )
     assert result.returncode == 1
-    assert result.stderr.startswith("Error: cannot write ")
+    assert result.stderr.startswith("Error: failed to write ")
     assert Path(HOOK_FILE).read_text() == hook_before
     assert not [name for name in os.listdir(".git/hooks") if name.startswith(".post-commit.")]
