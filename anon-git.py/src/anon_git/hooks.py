@@ -65,7 +65,7 @@ def require_repo_local_hooks_path():
 def write_hook(hook_file, content):
     hooks_dir = os.path.dirname(hook_file)
     os.makedirs(hooks_dir, exist_ok=True)
-    fd, temp_path = tempfile.mkstemp(dir=hooks_dir, prefix=".post-commit.")
+    fd, temp_path = tempfile.mkstemp(dir=hooks_dir, prefix=f".{os.path.basename(hook_file)}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(content)
