@@ -57,9 +57,8 @@ def append_line(path, line):
         fh.write(f"{line}\n")
 
 
-# Writes a commit object verbatim (bypassing git's own checks) and resets
-# HEAD to it.
-# literally: skip git's format checks, to store a malformed commit.
+# Writes a commit object as given and resets HEAD to it. literally: skip
+# git's format checks, to store a malformed commit.
 def checkout_raw_commit(raw, literally=False):
     sha = subprocess.run(
         [

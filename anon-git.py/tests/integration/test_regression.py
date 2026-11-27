@@ -25,6 +25,19 @@ from helpers import (
 from anon_git import cli, random_dates
 from anon_git.cli import main, run
 
+# 10000-01-01 00:00:00 UTC, first second past datetime's range.
+FAR_DATE = "253402300800 +0000"
+UNSUPPORTED_DATE_ERROR = "malformed or out-of-range date"
+
+
+# Child of HEAD with the given raw dates, stored past git's format checks.
+def checkout_dated_commit(author_date=FAR_DATE, committer_date=FAR_DATE):
+    checkout_raw_commit(
+        f"tree {EMPTY_TREE}\nparent {head()}\n"
+        f"author A <a@b> {author_date}\ncommitter A <a@b> {committer_date}\n\ndated\n".encode(),
+        literally=True,
+    )
+
 
 def merge_side_branch(before_merge=None):
     original_branch = git("branch", "--show-current")
@@ -304,11 +317,7 @@ def test_non_utf8_name_written_as_given_bytes(repo):
 
 
 def test_failed_random_dates_leave_no_branch(repo):
-    # A timestamp past year 9999 makes the random-date pass raise.
-    checkout_raw_commit(
-        f"tree {EMPTY_TREE}\nparent {head()}\n"
-        "author A <a@b> 300000000000 +0000\ncommitter A <a@b> 300000000000 +0000\n\nfar\n".encode()
-    )
+    checkout_dated_commit()
     branches_before = branch_count()
     result = run_cli("--no-confirm", "--random-time", "HEAD")
     assert result.returncode == 1
@@ -316,21 +325,9 @@ def test_failed_random_dates_leave_no_branch(repo):
     assert branch_count() == branches_before
 
 
-FAR_DATE = "253402300800 +0000"
-UNSUPPORTED_DATE_ERROR = "malformed or out-of-range date"
-
-
-def checkout_far_commit(date=FAR_DATE):
-    checkout_raw_commit(
-        f"tree {EMPTY_TREE}\nparent {head()}\n"
-        f"author A <a@b> {date}\ncommitter A <a@b> {FAR_DATE}\n\nfar\n".encode(),
-        literally=True,
-    )
-
-
 @pytest.mark.parametrize("args", [["--dry-run"], ["--keep-year", *REWRITE], [*REWRITE]])
 def test_year_10000_target_rejected_without_traceback(repo, args):
-    checkout_far_commit()
+    checkout_dated_commit()
     head_before = head()
     result = run_cli(*args, "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
@@ -344,7 +341,7 @@ def test_year_10000_target_rejected_without_traceback(repo, args):
     "date", ["99999999999999999999 +0000", "abc +0000", "1700000000", "1700000000 +00\x1b[31m"]
 )
 def test_malformed_or_overflowing_date_rejected(repo, date):
-    checkout_far_commit(date)
+    checkout_dated_commit(date)
     head_before = head()
     result = run_cli("--keep-year", *REWRITE, "HEAD")
     assert result.returncode == 1
@@ -355,7 +352,7 @@ def test_malformed_or_overflowing_date_rejected(repo, date):
 
 
 def test_year_10000_rejected_in_entire_history(repo):
-    checkout_far_commit()
+    checkout_dated_commit()
     git("commit", "-q", "--allow-empty", "-m", "child")
     result = run_cli("--entire-history", "--keep-year", *REWRITE)
     assert result.returncode == 1
@@ -363,7 +360,7 @@ def test_year_10000_rejected_in_entire_history(repo):
 
 
 def test_year_10000_random_anchor_rejected(repo):
-    checkout_far_commit()
+    checkout_dated_commit()
     git("commit", "-q", "--allow-empty", "-m", "child")
     result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
@@ -371,7 +368,7 @@ def test_year_10000_random_anchor_rejected(repo):
 
 
 def test_year_10000_untouched_commit_ignored(repo):
-    checkout_far_commit()
+    checkout_dated_commit()
     git("commit", "-q", "--allow-empty", "-m", "child")
     result = run_cli(*REWRITE, "--keep-year", "HEAD")
     assert result.returncode == 0, result.stderr
@@ -397,7 +394,7 @@ def test_filter_repo_cache_symlink_removed_not_followed(repo, tmp_path):
 
 @pytest.mark.parametrize("date", ["abc +0000", "1700000000", "99999999999999999999 +0000"])
 def test_malformed_random_target_rejected_without_traceback(repo, date):
-    checkout_far_commit(date)
+    checkout_dated_commit(date)
     result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
     assert UNSUPPORTED_DATE_ERROR in result.stderr
@@ -407,11 +404,7 @@ def test_malformed_random_target_rejected_without_traceback(repo, date):
 # Wall clock 9999-12-31 23:00 -0200, real instant in year 10000.
 def test_year_10000_instant_random_anchor_rejected(repo):
     date = "253402304400 -0200"
-    checkout_raw_commit(
-        f"tree {EMPTY_TREE}\nparent {head()}\n"
-        f"author A <a@b> {date}\ncommitter A <a@b> {date}\n\nfar\n".encode(),
-        literally=True,
-    )
+    checkout_dated_commit(date, date)
     git("commit", "-q", "--allow-empty", "-m", "child")
     result = run_cli("--dry-run", "--random-time", "HEAD", env=PAGER_CAT)
     assert result.returncode == 1
