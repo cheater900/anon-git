@@ -36,3 +36,24 @@
 - `--dry-run` shows control characters in commit names, emails and messages
   (except tab and newline) as `\xNN`, so a cloned repo can't inject terminal
   escape sequences. Output differs from `anon-git.sh` only for such commits.
+
+## Unplanned fixes
+
+- `--random-*`: `read_history` raises a traceback on a commit with an empty
+  `%ad` (malformed date) that is neither target nor anchor.
+- `clean_cache` shows a raw `OSError` traceback when `.git/filter-repo`
+  can't be removed (e.g. permission denied). It runs before branch creation,
+  so nothing is left behind.
+- `validation.commit_graph` builds `HistoryCommit` with dummy epoch and
+  offset, and reads history like `random_dates.read_history`. Let
+  `find_anchors` take `(hash, parents)` pairs instead.
+- `validation` imports `decode_metadata` from `preview`; move it to `utils`.
+- `test_bogus_timezone_offset_rewrites_without_crash` could use
+  `checkout_dated_commit`.
+
+## Date check
+
+- Every target commit date is checked before branch creation, even in
+  default mode, which never parses original dates. A malformed or
+  out-of-range date (which `git fsck` rejects as `badDate`) is refused there
+  too, though the rewrite would have replaced it.
