@@ -18,6 +18,9 @@ from anon_git.utils.dates import (
     parse_target_date,
 )
 
+UTC_EPOCH_MAX = 253402300799  # 9999-12-31 23:59:59 UTC
+UTC_EPOCH_MIN = -62135596800  # 0001-01-01 00:00:00 UTC
+
 
 @given(
     st.datetimes(
@@ -102,18 +105,14 @@ def test_calendar_unit_bounds(unit, dt, start, end):
     assert calendar_unit_end(unit_start, unit) == end.replace(**utc)
 
 
-MAX_UTC_EPOCH = 253402300799  # 9999-12-31 23:59:59 UTC
-MIN_UTC_EPOCH = -62135596800  # 0001-01-01 00:00:00 UTC
-
-
 @pytest.mark.parametrize(
     "date",
     [
         b"0 +0000",
         b"1700000000 +0530",
-        b"%d +0000" % MAX_UTC_EPOCH,
-        b"%d +0000" % MIN_UTC_EPOCH,
-        b"%d +0000" % (MAX_UTC_EPOCH - 1),
+        b"%d +0000" % UTC_EPOCH_MAX,
+        b"%d +0000" % UTC_EPOCH_MIN,
+        b"%d +0000" % (UTC_EPOCH_MAX - 1),
     ],
 )
 def test_is_supported_git_date_accepts_range(date):
@@ -123,10 +122,10 @@ def test_is_supported_git_date_accepts_range(date):
 @pytest.mark.parametrize(
     "date",
     [
-        b"%d +0000" % (MAX_UTC_EPOCH + 1),
-        b"%d +0000" % (MIN_UTC_EPOCH - 1),
-        b"%d +0100" % MAX_UTC_EPOCH,
-        b"%d -0100" % MIN_UTC_EPOCH,
+        b"%d +0000" % (UTC_EPOCH_MAX + 1),
+        b"%d +0000" % (UTC_EPOCH_MIN - 1),
+        b"%d +0100" % UTC_EPOCH_MAX,
+        b"%d -0100" % UTC_EPOCH_MIN,
         b"%d +0000" % (2**63),
         b"%d +0000" % (-(2**63)),
     ],
@@ -137,5 +136,5 @@ def test_is_supported_git_date_rejects_out_of_range(date):
 
 def test_is_supported_git_date_rejects_wall_clock_overflow_only():
     # Instant fits; the +0100 wall clock lands in year 10000.
-    assert not is_supported_git_date(b"%d +0100" % (MAX_UTC_EPOCH - 60))
-    assert is_supported_git_date(b"%d -0100" % (MAX_UTC_EPOCH - 60))
+    assert not is_supported_git_date(b"%d +0100" % (UTC_EPOCH_MAX - 60))
+    assert is_supported_git_date(b"%d -0100" % (UTC_EPOCH_MAX - 60))
