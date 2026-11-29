@@ -9,16 +9,62 @@
 
 ## Workflow
 
+List recipes:
+
 ```bash
-uv sync               # create .venv with dev deps
-just lint             # ruff check
-just format           # ruff format
-just format-check     # ruff format --check (CI)
-just test             # pytest
+just
 ```
 
-`.github/workflows/ci.yml` runs `just lint`, `just format-check` and
-`just test` on Linux and macOS for every push and PR.
+Create `.venv` with locked runtime and dev dependencies:
+
+```bash
+just setup
+```
+
+Run `anon-git` from source; args go to `anon-git`:
+
+```bash
+just run --help
+```
+
+Run the tests; args go to pytest:
+
+```bash
+just test
+```
+
+Check lint and format, change nothing:
+
+```bash
+just lint
+```
+
+Run lint and tests, as CI does:
+
+```bash
+just check
+```
+
+Format and fix lint:
+
+```bash
+just format
+```
+
+Install `anon-git` for current user with uv tool (`~/.local/bin`):
+
+```bash
+just install
+```
+
+Uninstall `anon-git` for current user:
+
+```bash
+just uninstall
+```
+
+`.github/workflows/ci.yml` runs `just check` on Linux and macOS for every
+push and PR.
 
 ## Code layout
 

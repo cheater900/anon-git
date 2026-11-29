@@ -1,23 +1,46 @@
+set positional-arguments
+
+# List recipes
 default:
-    @just --list
+    @just --list --unsorted
 
-all:
-    just lint
-    just format
-    just test
+# Run anon-git from source; args go to anon-git
+[group('app')]
+run *args:
+    uv run anon-git "$@"
 
-# Run the test suite
-test:
-    uv run pytest
+# Install anon-git for current user with uv tool (~/.local/bin)
+[group('install')]
+install:
+    uv tool install --reinstall .
 
-# Lint with ruff
-lint:
-    uv run ruff check
+# Uninstall anon-git for current user
+[group('install')]
+uninstall:
+    uv tool uninstall anon-git
 
-# Format in place with ruff
+# Create .venv with locked runtime and dev dependencies
+[group('dev')]
+setup:
+    uv sync --locked
+
+# Format and fix lint
+[group('dev')]
 format:
     uv run ruff format
+    uv run ruff check --fix
 
-# Check formatting without writing (used by CI; `just format` to fix)
-format-check:
+# Run tests; args go to pytest
+[group('check')]
+test *args:
+    uv run pytest "$@"
+
+# Check lint and format, change nothing
+[group('check')]
+lint:
+    uv run ruff check
     uv run ruff format --check
+
+# Run every check, as CI does
+[group('check')]
+check: lint test

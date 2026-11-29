@@ -5,6 +5,10 @@ this repository's own commits, so their dates are not real.
 
 ## Added
 
+- `anon-git.py`: **recipes** follow standard names and groups. New
+  `just run`, `just setup`, `just check`, `just install`, `just uninstall`;
+  `just lint` also checks format, so `just format-check` and `just all` are
+  gone. CI runs `just check`.
 - `anon-git.sh`: `just coverage` recipe, line coverage via optional
   kcov; HTML report in `coverage/index.html`.
 - `anon-git.py`: Python port. Same flags, messages and exit codes; runs
